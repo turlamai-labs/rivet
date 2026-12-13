@@ -8,7 +8,7 @@
          racket/path
          racket/port
          racket/string
-         (only-in waybill verify-artifact! receive-artifact!
+         (only-in waybill verify-artifact! download-artifact!
                   fetch-https-bytes call-with-transfer-retry
                   exn:fail:waybill:transfer? exn:fail:waybill:transfer-reason)
          "crypto.rkt"
@@ -472,7 +472,9 @@
                          #:on-progress [on-progress void]
                          #:progress-every [configured-progress-every #f]
                          #:stall-timeout-seconds [stall-timeout-seconds 60]
-                         #:total-timeout-seconds [total-timeout-seconds #f])
+                         #:total-timeout-seconds [total-timeout-seconds #f]
+                         #:connect-timeout-seconds [connect-timeout-seconds 30]
+                         #:trusted-ca-file [trusted-ca-file #f])
   (unless (and (procedure? on-progress)
                (procedure-arity-includes? on-progress 1))
     (raise-argument-error 'download-update
@@ -496,40 +498,25 @@
   (define maximum (updater-config-maximum-download-bytes config))
   (when (> (update-artifact-size artifact) maximum)
     (error 'download-update "signed artifact size exceeds configured download limit"))
-  ;; Rivet still owns the existing transport and response policy. Delegate
-  ;; streaming, signed-size bound, digest and temporary-file cleanup to
-  ;; Waybill. Keep publication after the response port has closed, as before.
-  (define target (path->complete-path destination))
-  (make-parent-directory* target)
-  (define staging #f)
-  (dynamic-wind
-    void
-    (lambda ()
-      (parameterize-break #f
-        (set! staging (make-temporary-file "rivet-artifact-~a" 'directory
-                                          (path-only target))))
-      (define staged (build-path staging "artifact"))
-      (call-with-update-response
-       'download-update (update-artifact-url artifact)
-       (lambda (_status _headers body-in)
-         (with-artifact-integrity-errors
-          artifact
-          (lambda ()
-            (receive-artifact! body-in staged
-                               #:size (update-artifact-size artifact)
-                               #:sha256 (update-artifact-sha256 artifact)
-                               ;; The configured ceiling was checked above.
-                               #:maximum-bytes (update-artifact-size artifact)
-                               #:on-progress on-progress
-                               #:progress-every configured-progress-every
-                               #:stall-timeout-seconds stall-timeout-seconds
-                               #:total-timeout-seconds total-timeout-seconds)))))
-      (rename-file-or-directory staged target #t)
-      destination)
-    (lambda ()
-      (parameterize-break #f
-        (when (and staging (directory-exists? staging))
-          (delete-directory/files staging))))))
+  ;; Authenticated manifest size and SHA-256 remain the source of truth.
+  ;; Waybill owns HTTPS, response framing, worker cleanup and publication.
+  (define url (update-artifact-url artifact))
+  (unless (and (string? url) (regexp-match? #px"^https://" url))
+    (raise-argument-error 'download-update "HTTPS artifact URL string" url))
+  (with-artifact-integrity-errors
+   artifact
+   (lambda ()
+     (download-artifact! url destination
+                         #:size (update-artifact-size artifact)
+                         #:sha256 (update-artifact-sha256 artifact)
+                         ;; The caller ceiling was checked above.
+                         #:maximum-bytes (update-artifact-size artifact)
+                         #:on-progress on-progress
+                         #:progress-every configured-progress-every
+                         #:connect-timeout-seconds connect-timeout-seconds
+                         #:stall-timeout-seconds stall-timeout-seconds
+                         #:total-timeout-seconds total-timeout-seconds
+                         #:trusted-ca-file trusted-ca-file))))
 
 (define (make-install-plan candidate downloaded-path
                            #:backup-path [backup-path #f]
