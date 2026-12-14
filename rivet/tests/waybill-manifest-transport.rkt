@@ -90,6 +90,16 @@
                       (write-bytes #"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 4\r\nConnection: close\r\n\r\nhtml" out)]
                      [(equal? route #"/duplicate")
                       (write-bytes #"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nContent-Length: 4\r\nConnection: close\r\n\r\ntest" out)]
+                     [(equal? route #"/sidecar-chunked")
+                      (write-bytes #"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4\r\ntest\r\n0\r\n\r\n" out)]
+                     [(equal? route #"/sidecar-redirect")
+                      (write-bytes #"HTTP/1.1 302 Found\r\nContent-Type: text/html\r\nLocation: /artifact\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" out)]
+                     [(equal? route #"/sidecar-loop")
+                      (write-bytes #"HTTP/1.1 302 Found\r\nLocation: /sidecar-loop\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" out)]
+                     [(equal? route #"/sidecar-truncated")
+                      (write-bytes #"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nte" out)]
+                     [(equal? route #"/sidecar-204")
+                      (write-bytes #"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n" out)]
                      [(equal? route #"/artifact-503")
                       (write-bytes #"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" out)]
                      [else (respond out signed)])
@@ -180,6 +190,62 @@
       (exercise "/artifact" (lambda (e) (eq? e callback-failure))
                 #:hook (lambda (n) (when (positive? n) (raise callback-failure)))
                 #:total 10)
+
+      ;; Public sidecar adapter replaces the legacy private HTTP tests.
+      (define (sibling route #:sha [sha digest] #:limit [limit 4]
+                       #:progress [progress void] #:ca [ca cert])
+        (fetch-sibling-asset (format "https://localhost:~a~a" port route) dest
+                             #:sha256 sha #:maximum-bytes limit
+                             #:on-progress progress #:trusted-ca-file ca
+                             #:connect-timeout-seconds 5 #:idle-timeout-seconds 5))
+      (for ([route (in-list '("/artifact" "/sidecar-chunked" "/sidecar-redirect"))])
+        (define reports '())
+        (check-equal? (sibling route #:progress (lambda (n) (set! reports (cons n reports)))) dest)
+        (check-equal? (file->bytes dest) #"test")
+        (check-equal? (last reports) 0)
+        (check-equal? (car reports) 4))
+      (check-equal? (sibling "/artifact" #:sha #f) dest)
+      (display-to-file "previous" dest #:exists 'replace)
+      (define sidecar-before (directory-list root))
+      (define (no-progress _) (error 'probe "unexpected body progress"))
+      (for ([route (in-list '("/html" "/artifact-503" "/missing" "/sidecar-204"
+                              "/duplicate" "/downgrade" "/sidecar-loop" "/long"))]
+            [failure (in-list (list #rx"HTML error page"
+                                    (transfer-reason 'http-status) (transfer-reason 'http-status)
+                                    (transfer-reason 'http-status) (transfer-reason 'response-framing)
+                                    (transfer-reason 'url-policy) (transfer-reason 'redirect-limit)
+                                    (transfer-reason 'byte-limit)))])
+        (check-exn failure (lambda () (sibling route #:sha #f #:progress no-progress)))
+        (check-equal? (file->bytes dest) #"previous")
+        (check-equal? (directory-list root) sidecar-before))
+      (check-exn (transfer-reason 'response-length-mismatch)
+                 (lambda () (sibling "/sidecar-truncated" #:sha #f)))
+      (check-exn #rx"SHA-256 does not match" (lambda () (sibling "/digest")))
+      (check-exn (lambda (e) (eq? e callback-failure))
+                 (lambda () (sibling "/artifact" #:progress (lambda (_) (raise callback-failure)))))
+      (check-equal? (file->bytes dest) #"previous")
+      (check-equal? (directory-list root) sidecar-before)
+      (define entered (make-semaphore 0))
+      (define stopped (make-channel))
+      (define sidecar-caller
+        (thread
+         (lambda ()
+           (with-handlers ([exn:break? (lambda (_) (channel-put stopped 'cancelled))])
+             (sibling "/artifact" #:progress
+                      (lambda (n)
+                        (when (positive? n)
+                          (semaphore-post entered)
+                          (sync never-evt))))))))
+      (dynamic-wind
+        void
+        (lambda ()
+          (check-not-false (sync/timeout 5 entered))
+          (break-thread sidecar-caller)
+          (check-equal? (sync/timeout 5 stopped) 'cancelled)
+          (check-not-false (sync/timeout 5 (thread-dead-evt sidecar-caller)))
+          (check-equal? (file->bytes dest) #"previous")
+          (check-equal? (directory-list root) sidecar-before))
+        (lambda () (kill-thread sidecar-caller)))
 
       ;; Managed updater uses break-thread on the caller, while Waybill
       ;; owns the network worker. Block that worker inside a real progress

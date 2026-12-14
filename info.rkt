@@ -24,7 +24,7 @@
     ;; processes both qualify. Floor is the lowest version this suite covers.
     ["ed25519" #:version "0.1"]
     ["keel" #:version "0.4"]
-    ["waybill" #:version "0.4.3"]
+    ["waybill" #:version "0.4.4"]
     "net-lib"))
 
 (define build-deps

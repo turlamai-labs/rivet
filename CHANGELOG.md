@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Raise the Waybill dependency floor to 0.4.4 and delegate bounded sidecar HTTPS transfer. Preserve Rivet's HTML response rejection, progress cadence and optional digest; add scoped CA trust, strict HTTP 200 and HTTPS redirects, framing checks and private staging cleanup. Replace obsolete private HTTP tests with public TLS adapter regressions.
+
 - Raise the Waybill dependency floor to 0.4.3 for the signed-artifact response framing fix. Delegate complete selected-artifact HTTPS transfer, integrity and staged publication; preserve destination on precommit failure. Progress callbacks now run on the transport worker, optional total timeout includes connection, and HTTP 200 error bodies are checked against the signed size/digest instead of Content-Type alone. Keep unsigned sidecar response policy separate.
 
 - Delegate signed-manifest HTTPS retrieval and conservative retry policy to Waybill 0.4.2, retaining Rivet's original signed JSON v1 authentication and key rotation. Enforce HTTPS at every hop, scoped optional CA trust, strict response framing and finite bounds; retry only classified transient failures, never signature failures. Sidecar and selected-artifact connection migration remain separate.
