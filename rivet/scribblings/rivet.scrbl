@@ -1043,13 +1043,17 @@ failures are never retried.}
                               [#:maximum-bytes maximum-bytes exact-positive-integer? (* 1024 1024 1024)]
                               [#:on-progress on-progress procedure? void]
                               [#:connect-timeout-seconds connect-timeout-seconds (real-in 0.001 3600) 30]
-                              [#:idle-timeout-seconds idle-timeout-seconds (real-in 0.001 3600) 60])
+                              [#:idle-timeout-seconds idle-timeout-seconds (real-in 0.001 3600) 60]
+                              [#:trusted-ca-file trusted-ca-file (or/c #f path-string?) #f])
          path?]{
-Downloads a release sidecar or sibling artifact next to the update feed.
-The response status is checked before anything is saved, a declared
-Content-Length beyond the byte limit is rejected, the stream honors the
-stall deadline, and an expected SHA-256 is verified before the download is
-moved into place. A failed checksum leaves no output file.}
+Downloads a release sidecar or sibling artifact using Waybill 0.4.4 or newer.
+Only HTTPS redirects and HTTP 200 are accepted; Rivet rejects HTML headers
+before body progress. The byte cap and finite connection/idle deadlines
+(total is their sum), framing and optional trusted SHA-256 are checked before
+publication. The optional CA file scopes trust without bypassing hostname
+verification. There are no implicit retries. Failure or interruption preserves
+an existing destination and removes staging. Omitting a trusted digest does not
+authenticate the sidecar.}
 @defproc[(select-update [config updater-config?] [manifest update-manifest?]
                         [#:install-kind install-kind
                          (or/c #f 'portable 'targz 'msi 'appimage 'package-manager) #f])
