@@ -117,6 +117,12 @@ Rivet 应用由项目根目录的 `rivet.rktd` 文件配置。
   `RivetHost`，使既有项目构建结果不变；必须匹配
   `^[A-Za-z0-9][A-Za-z0-9._-]*$`。该值会贯穿 build、package、verify、启动
   冒烟测试和生成的 `.desktop` 条目。
+- `windows-exe-name` — 可选的 Windows 宿主可执行文件名，例如 `Iris`。默认
+  `RivetHost`，使既有项目构建结果不变；必须匹配
+  `^[A-Za-z0-9][A-Za-z0-9._-]*$`。该值决定构建出的 `<名称>.exe`、签名打包的
+  可执行文件、WiX 安装器的快捷方式与协议注册目标，以及 `raco rivet verify`
+  检查的文件。脚手架工程文件（`windows/RivetHost.vcxproj`）和 C++ 命名空间仍
+  由框架持有，只重命名输出文件。
 - `linux-formats` — 可选子集 `("deb" "rpm" "appimage" "flatpak")`，选择 `raco rivet release` 构建哪些原生 Linux 安装格式。默认构建 deb、rpm 和 AppImage；签名的 tar.gz 更新负载无论如何都会生成。启用 `"flatpak"` 时还必须声明 `flatpak-finish-args`。
 - `flatpak-finish-args` — Flatpak 沙箱权限面，`linux-formats` 包含 `"flatpak"` 时必填：权限列表，例如 `("--socket=x11" "--device=dri" "--share=ipc")`。Rivet 刻意不提供默认值，因为沙箱是产品的安全决策；确实不需要任何权限的应用可显式声明空列表。
 - `flatpak-manifest` — 可选的项目相对 `.yml`/`.yaml` manifest，会原样替换生成的 manifest。它在包含正常命名 tar.gz 的暂存目录中运行，且 `app-id` 必须使用项目 identifier；仅在生成的模块无法表达 payload 形态时使用。不声明时，Rivet 按项目身份及其固定的 runtime/模块闭包生成 manifest。
@@ -203,7 +209,7 @@ let dataURL = root!.appendingPathComponent("app/locales/en.json")
   字节。
 - `macos-localizations` 是非空、无重复的 BCP 47 列表，例如 `"zh-Hans"` 和 `"en"`。
 - `windows-installer-bitmaps` 只接受 `banner` 和 `dialog` 键，值都是项目相对 `.bmp`。
-- `linux-desktop-id` 是反向域名；`linux-binary-name` 使用 `[A-Za-z0-9._-]` 且不能为空。
+- `linux-desktop-id` 是反向域名；`linux-binary-name` 和 `windows-exe-name` 使用 `[A-Za-z0-9._-]` 且不能为空。
 - 图标和安装器图稿键强制扩展名（`.ico`、`.icns`、`.png`、`.rtf`、`.bmp`）且必须是
   项目相对路径。
 

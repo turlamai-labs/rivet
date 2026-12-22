@@ -359,6 +359,9 @@
   ;; MSBuild requires directory-valued OutDir to end in a separator. Supplying
   ;; the canonical directory form avoids MSB8004 in every referenced library.
   (define out-dir (path->string (path->directory-path stage)))
+  ;; The scaffold project file stays framework-owned (windows/RivetHost.vcxproj,
+  ;; C++ namespace winrt::RivetHost); the product names only the output exe.
+  (define exe-name (project-windows-exe-name project))
   (with-windows-build-environment
    project runtime import-lib icon-resource
    (lambda ()
@@ -374,6 +377,7 @@
            "/p:PreferredToolArchitecture=x64"
            (string-append "/p:Configuration=" configuration)
            (string-append "/p:Platform=" (windows-platform))
+           (string-append "/p:TargetName=" exe-name)
             (append
              ;; Packaging must never trust MSBuild's incremental decision:
              ;; timestamp-preserving source restores and a previously built
@@ -384,7 +388,7 @@
               (string-append "/p:RivetSelfContained="
                              (if self-contained? "true" "false"))
               (string-append "/p:OutDir=" out-dir))))))
-  (build-path stage "RivetHost.exe"))
+  (build-path stage (string-append exe-name ".exe")))
 
 (define (with-macos-build-environment project framework-dir thunk)
   (define env (environment-variables-copy (current-environment-variables)))

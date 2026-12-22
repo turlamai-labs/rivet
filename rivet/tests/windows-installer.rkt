@@ -298,6 +298,22 @@
     (check-true (> size 1024) "the built MSI must not be empty")
     (delete-file msi)))
 
+;; ---------------------------------------------------------------------------
+;; windows-exe-name (#552)
+
+(define named-source (wix-source-for (hasheq 'windows-exe-name "Iris")))
+(check-regexp-match #rx"Target=\"[[]INSTALLFOLDER[]]Iris[.]exe\"" named-source
+                    "the start-menu shortcut must launch the product's exe name")
+(check-regexp-match #rx"WixShellExecTarget\" Value=\"[[]INSTALLFOLDER[]]Iris[.]exe\"" named-source
+                    "the finish-page launch action must launch the product's exe name")
+(check-false (regexp-match? #rx"RivetHost[.]exe" named-source)
+             "no installer target may keep the scaffold exe name once the product names its own")
+(check-equal? (project-windows-exe-name (rivet-project package-root (hasheq 'name "Smoke")))
+              "RivetHost"
+              "projects without windows-exe-name must keep the scaffold name")
+(check-false (regexp-match? #rx"Iris[.]exe" plain-source)
+             "the default installer must not mention a product exe name")
+
 (when (and wix (equal? 'windows (system-type 'os)))
   (ensure-wix-extensions! 'build-smoke wix)
   (build-smoke-msi! (hasheq) "Smoke-plain-windows-x64.msi")

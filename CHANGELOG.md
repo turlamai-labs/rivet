@@ -36,6 +36,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `windows-exe-name` in `rivet.rktd` lets a project name its own Windows host
+  executable (default `RivetHost`). The value reaches the MSBuild `TargetName`,
+  the signed package executable, the WiX shortcut, launch action and protocol
+  targets, `raco rivet verify`, the launch smoke, and the update payload check
+  (which accepts the scaffold name or a single renamed exe). The scaffold
+  project file and C++ namespace stay framework-owned (#552).
+
 - Generated projects now include an inactive `release.yml.example` checklist
   for protected signing, native acceptance, verified publication and recovery.
   It deliberately does not enable automatic publishing or require credentials.

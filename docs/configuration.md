@@ -149,6 +149,13 @@ strings. Only declare languages the application itself already ships.
   `fulcrum`. It defaults to `RivetHost` so existing projects build unchanged,
   and must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`. The value flows through build,
   package, verify, the launch smoke and the generated `.desktop` entry.
+- `windows-exe-name` — an optional Windows host executable name, for example
+  `Iris`. It defaults to `RivetHost` so existing projects build unchanged,
+  and must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`. The value names the built
+  `<name>.exe`, the signed package executable, the WiX installer's shortcut
+  and protocol targets, and what `raco rivet verify` checks. The scaffold
+  project file (`windows/RivetHost.vcxproj`) and the C++ namespace stay
+  framework-owned; only the output is renamed.
 - `linux-formats` — an optional subset of `("deb" "rpm" "appimage" "flatpak")` selecting which native Linux installer formats `raco rivet release` builds. The default builds deb, rpm, and AppImage; the signed tar.gz update payload is always produced regardless. Enabling `"flatpak"` additionally requires `flatpak-finish-args`.
 - `flatpak-finish-args` — the Flatpak sandbox surface, required when `linux-formats` contains `"flatpak"`: a list of permissions such as `("--socket=x11" "--device=dri" "--share=ipc")`. Rivet deliberately supplies no defaults because the sandbox is a product security decision; an explicitly empty list is allowed for an application that needs no permissions.
 - `flatpak-manifest` — an optional project-relative `.yml`/`.yaml` manifest that replaces the generated one verbatim. It runs in a staging directory containing the release tar.gz under its normal name and must use the project identifier as its `app-id`; use it only for a payload shape the generated module cannot express. Without it, Rivet generates the manifest from the project identity and its pinned runtime/module closure.
@@ -285,8 +292,8 @@ silent default. The non-obvious constraints are:
   `"zh-Hans"` and `"en"`.
 - `windows-installer-bitmaps` accepts only the `banner` and `dialog` keys, each
   a project-relative `.bmp`.
-- `linux-desktop-id` is reverse-DNS; `linux-binary-name` uses
-  `[A-Za-z0-9._-]` and cannot be empty.
+- `linux-desktop-id` is reverse-DNS; `linux-binary-name` and
+  `windows-exe-name` use `[A-Za-z0-9._-]` and cannot be empty.
 - Icon and installer-art keys enforce their extensions (`.ico`, `.icns`,
   `.png`, `.rtf`, `.bmp`) and are project-relative.
 

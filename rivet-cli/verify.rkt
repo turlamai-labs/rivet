@@ -146,7 +146,8 @@
 (define (verify-windows-package! project package production?)
   (define who 'verify-package!)
   (required-directory! who package "Windows portable package")
-  (define executable (build-path package "RivetHost.exe"))
+  (define executable
+    (build-path package (string-append (project-windows-exe-name project) ".exe")))
   (required-file! who executable "WinUI executable")
   (required-file! who (build-path package "res" "core.zo") "compiled Racket backend")
   (for ([name (in-list '("petite.boot" "scheme.boot" "racket.boot"))])
@@ -507,14 +508,15 @@
     (check-entitlements! who app))
   app)
 
-(define (packaged-executable package #:binary-name [binary-name "RivetHost"])
+(define (packaged-executable project package)
   (case (system-type 'os)
-    [(windows) (build-path package "RivetHost.exe")]
+    [(windows)
+     (build-path package (string-append (project-windows-exe-name project) ".exe"))]
     [(macosx)
      (define executable-name
        (path->string (path-replace-extension (file-name-from-path package) #"")))
      (build-path package "Contents" "MacOS" executable-name)]
-    [(unix) (build-path package binary-name)]))
+    [(unix) (build-path package (project-linux-binary-name project))]))
 
 (define (verify-package! project package
                          #:production? [production? #f]
@@ -530,8 +532,7 @@
   (when launch-smoke?
     (cond
       [(gui-session-available?)
-       (define executable
-         (packaged-executable package #:binary-name (project-linux-binary-name project)))
+       (define executable (packaged-executable project package))
        (launch-smoke! executable)
        (printf "rivet: launch smoke passed: ~a\n" executable)]
       [else
