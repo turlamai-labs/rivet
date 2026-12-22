@@ -377,7 +377,10 @@
            "/p:PreferredToolArchitecture=x64"
            (string-append "/p:Configuration=" configuration)
            (string-append "/p:Platform=" (windows-platform))
-           (string-append "/p:TargetName=" exe-name)
+           ;; Not /p:TargetName: a global TargetName also reaches the
+           ;; referenced rivet-host / rivet-chart library projects and
+           ;; their PDBs collide (C1041). The scaffold reads RivetExeName.
+           (string-append "/p:RivetExeName=" exe-name)
             (append
              ;; Packaging must never trust MSBuild's incremental decision:
              ;; timestamp-preserving source restores and a previously built
