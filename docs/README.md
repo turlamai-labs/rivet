@@ -71,6 +71,8 @@ normative definition.
 
 ## Maintenance rule / 维护规则
 
+Agent process in this repository: [Agent workflow](agent-workflow.md) — policy discovery, worktree hygiene and platform evidence.
+
 Each topic has one canonical owner. Add a new page only when it defines a
 durable boundary that cannot fit an existing owner; status snapshots and
 completed milestones belong in the active plan or changelog, not permanent

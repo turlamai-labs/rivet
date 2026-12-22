@@ -19,6 +19,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Root `AGENTS.md` is reduced to the family library skeleton (positioning,
+  source map, required validation, invariants, family contracts, current
+  decisions). The slice workflow, worktree hygiene and platform-evidence rules
+  move to `docs/agent-workflow.md` (issue #551).
+
 - Internal: the Windows and Linux embedded-backend implementations no longer
   carry two copies of everything below the native channel. Racket CS boot, the
   reader/writer threads, request/cancel serialization and completion handling
