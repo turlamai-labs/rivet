@@ -69,6 +69,8 @@
       (file->string (build-path project-root ".gitignore")))
     (define agent-contract
       (file->string (build-path project-root "AGENTS.md")))
+    (check-true (string-contains? windows-main-header "rivet_app::state_key_counter()"))
+    (check-true (string-contains? linux-main "rivet_app::state_key_counter()"))
     (check-true (regexp-match? #rx"XamlControlsResources" app-xaml))
     (check-true
      (regexp-match? #rx"Windows::Foundation::IInspectable" app-cpp))
@@ -220,18 +222,23 @@ RKT
     (check-exn exn:fail:contract?
                (lambda () (project-swift-state-keys? invalid-project)))
 
-    ;; C++ opt-in changes only the existing Windows/Linux client headers.
-    (define cpp-project
+    ;; New projects enable C++ keys; legacy projects without the field retain
+    ;; the historical output. Disabling affects only the C++ headers.
+    (define legacy-cpp-project
       (rivet-project (rivet-project-root project)
-                     (hash-set (rivet-project-config project) 'cpp-state-keys #t)))
+                     (hash-remove (rivet-project-config project) 'cpp-state-keys)))
     (define cpp-paths
       (list (project-path project "windows" "GeneratedBackend.hpp")
             (project-path project "linux" "GeneratedBackend.hpp")))
     (define original-cpp (map file->string cpp-paths))
-    (check-false (project-cpp-state-keys? project))
-    (check-true (project-cpp-state-keys? cpp-project))
-    (check-equal? (hash-ref (check-generated-clients cpp-project) 'stale) cpp-paths)
-    (void (generate-clients! cpp-project))
+    (check-true (project-cpp-state-keys? project))
+    (check-false (project-cpp-state-keys? legacy-cpp-project))
+    (check-equal? (hash-ref (check-generated-clients legacy-cpp-project) 'stale) cpp-paths)
+    (void (generate-clients! legacy-cpp-project))
+    (for ([path (in-list cpp-paths)])
+      (check-false (string-contains? (file->string path) "state_key_counter()")))
+    (check-equal? (hash-ref (check-generated-clients project) 'stale) cpp-paths)
+    (void (generate-clients! project))
     (for ([path (in-list cpp-paths)])
       (define generated (file->string path))
       (check-true (string-contains? generated "#include \"rivet/state_key.hpp\""))
@@ -239,9 +246,7 @@ RKT
       (check-true (string-contains? generated "{\"counter\", detail::encode_Int64, detail::decode_Int64}"))
       (check-true (string-contains? generated "get_counter_async("))
       (check-true (string-contains? generated "set_counter_async(")))
-    (check-true (hash-ref (check-report->json (check-generated-clients cpp-project)) 'fresh?))
-    (check-equal? (hash-ref (check-generated-clients project) 'stale) cpp-paths)
-    (void (generate-clients! project))
+    (check-true (hash-ref (check-report->json (check-generated-clients project)) 'fresh?))
     (check-equal? (map file->string cpp-paths) original-cpp)
     (check-exn exn:fail:contract?
                (lambda ()

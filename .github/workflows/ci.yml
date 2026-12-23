@@ -75,7 +75,6 @@ jobs:
           raco rivet new StateSmoke
           cd StateSmoke
           cp "$GITHUB_WORKSPACE/rivet/tests/fixtures/schema-matrix-backend.rkt" app/backend.rkt
-          racket -e '(define p "rivet.rktd") (define c (call-with-input-file p read)) (call-with-output-file p #:exists (quote truncate/replace) (lambda (out) (write (hash-set c (quote cpp-state-keys) #t) out)))'
           raco rivet generate
           raco rivet generate --check
           c++ -std=c++17 -Wall -Wextra -Wpedantic -UNDEBUG \
@@ -436,7 +435,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'assets\nested' | Out-Null
           Set-Content -Path 'assets\nested\product.txt' -Value 'packaged-resource' -NoNewline
           $config = Get-Content 'rivet.rktd' -Raw
-          $updated = $config.Replace('(resources . ())', '(resources . ("assets")) (cpp-state-keys . #t)').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
+          $updated = $config.Replace('(resources . ())', '(resources . ("assets"))').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
           if ($updated -eq $config) { throw 'failed to customize windows-min-version smoke value' }
           Set-Content -Path 'rivet.rktd' -Value $updated -NoNewline
           raco rivet schema --output rivet-schema.json

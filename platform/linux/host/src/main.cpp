@@ -43,7 +43,7 @@ struct AppState {
   rivet::StateProjection projection;
   std::shared_ptr<rivet::StateEventRelay> state_relay;
   const rivet::StateKey<std::int64_t> counter_key =
-      rivet::primitive_state_key<std::int64_t>("counter");
+      rivet_app::state_key_counter();
   bool state_stream_lost{false};
 
   void set_status(std::string const& text) {

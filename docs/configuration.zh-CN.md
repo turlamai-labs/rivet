@@ -81,7 +81,7 @@ Rivet 应用由项目根目录的 `rivet.rktd` 文件配置。
 
 ## 原生状态键生成
 
-- `cpp-state-keys` — 可选布尔值，默认为 `#f`。设为 `#t` 后，
+- `cpp-state-keys` — 可选布尔值，缺省为 `#f`，新建项目显式设为 `#t`。启用后，
   Windows 和 Linux 生成的头文件会包含类型安全的
   `rivet_app::state_key_<name>()` 工厂函数，复用 Schema 已有的编解码器。
 - `swift-state-keys` — 可选布尔值，默认为 `#f`。设为 `#t` 后，
@@ -90,6 +90,7 @@ Rivet 应用由项目根目录的 `rivet.rktd` 文件配置。
 
 将所需配置加入现有 `rivet.rktd` 哈希表并运行 `raco rivet generate`，
 提交生成的客户端文件；`raco rivet generate --check` 可校验生成结果。
+新建项目的 Windows 和 Linux 默认宿主依赖生成的状态键；若关闭此选项，需先修改宿主代码。已有项目的配置不受影响。
 两项配置均要求运行时包含对应的状态 API，不改变通信协议，也不会自动订阅后端事件。
 
 ## macOS bundle 本地化

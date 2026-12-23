@@ -5,7 +5,7 @@
 #include "system_services.hpp"
 #include "activation_inbox.hpp"
 #include "winui_window.hpp"
-#include "rivet/state_key.hpp"
+#include "GeneratedBackend.hpp"
 #include "rivet/state_event_relay.hpp"
 
 namespace winrt::RivetHost::implementation {
@@ -52,7 +52,7 @@ struct MainWindow : MainWindowT<MainWindow> {
   rivet::system::ActivationInbox activations_;
   rivet::StateProjection projection_;
   const rivet::StateKey<std::int64_t> counter_key_ =
-      rivet::primitive_state_key<std::int64_t>("counter");
+      rivet_app::state_key_counter();
   std::shared_ptr<rivet::StateEventRelay> state_relay_;
   bool closed_{false};
   bool state_stream_lost_{false};

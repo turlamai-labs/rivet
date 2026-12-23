@@ -83,7 +83,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'assets\nested' | Out-Null
           Set-Content -Path 'assets\nested\product.txt' -Value 'packaged-resource' -NoNewline
           $config = Get-Content 'rivet.rktd' -Raw
-          $updated = $config.Replace('(resources . ())', '(resources . ("assets")) (cpp-state-keys . #t)').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
+          $updated = $config.Replace('(resources . ())', '(resources . ("assets"))').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
           if ($updated -eq $config) { throw 'failed to customize windows-min-version smoke value' }
           Set-Content -Path 'rivet.rktd' -Value $updated -NoNewline
           raco rivet schema --output rivet-schema.json
@@ -253,7 +253,7 @@ jobs:
           path = Path("rivet.rktd")
           original = path.read_text(encoding="utf-8")
           updated = original.replace('(resources . ())',
-                                     '(resources . ("assets")) (linux-icon . "assets/icon.png") (cpp-state-keys . #t)')
+                                     '(resources . ("assets")) (linux-icon . "assets/icon.png")')
           if updated == original:
               raise SystemExit("failed to configure Linux ARM64 smoke resource")
           path.write_text(updated, encoding="utf-8")

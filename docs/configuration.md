@@ -102,7 +102,7 @@ breaking change, while adding one is compatible. See
 
 ## Generated native state keys
 
-- `cpp-state-keys` — optional boolean, default `#f`. Set to `#t` to emit
+- `cpp-state-keys` — optional boolean, default `#f` when absent. New projects explicitly set `#t` to emit
   typed `rivet_app::state_key_<name>()` factories in the Windows and Linux
   generated headers. These reuse the schema's existing encoders and decoders.
 - `swift-state-keys` — optional boolean, default `#f`. Set to `#t` to emit
@@ -111,7 +111,9 @@ breaking change, while adding one is compatible. See
 
 Add the chosen entries to the existing `rivet.rktd` hash and run
 `raco rivet generate`. Commit the resulting generated clients;
-`raco rivet generate --check` verifies freshness. Both options require a
+`raco rivet generate --check` verifies freshness. The new Windows and Linux starter hosts depend on generated state keys;
+adapt those hosts before disabling the option. Existing projects retain their
+configuration and generated output. Both options require a
 Rivet runtime containing the corresponding state API. Neither changes the
 wire protocol or automatically subscribes to backend events.
 
