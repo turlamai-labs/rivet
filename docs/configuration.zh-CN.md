@@ -154,6 +154,35 @@ let dataURL = root!.appendingPathComponent("app/locales/en.json")
 
 在此功能之前创建的项目仍然有效，因为这三项设置都是可选的。要在旧生成宿主中嵌入 Windows 图标，请从当前宿主模板加入 Rivet 的条件 `RIVET_WINDOWS_ICON_RC` `ResourceCompile` 项，或在保留应用 UI 源码的前提下重新生成宿主项目。
 
+## Agent CLI（产品自带的命令行工具）
+
+如果希望 agent 和脚本能直接驱动产品，就在 `rivet.rktd` 里声明一个 CLI：它是随每个安装包
+一起交付的独立程序，名字固定为 `<name>-cli`，和桌面应用放在一起。它自带 Racket 运行时，
+是一个完整的程序：不需要桌面应用在运行，也不会加载原生宿主或 WebView。桌面应用和 CLI
+共用的只有两样东西——产品的数据目录，以及两边都调用的同一份业务代码。
+
+- `cli` — CLI 入口模块的项目相对路径（例如 `"app/cli.rkt"`）。入口模块通过
+  `(module+ main ...)` 启动，一般配合 `racket/cmdline` 使用；`racket exe` 把它编成可执行
+  程序。可选项：没有这个键的项目，打包结果和以前完全一样。
+
+这一处声明对 `raco rivet package`、`raco rivet release`、所有安装包格式和打包后的校验
+都生效：
+
+| 平台 | 程序放在哪 |
+| --- | --- |
+| Windows | `<安装目录>\<name>-cli\<name>-cli.exe`（运行时 DLL 在同一目录）；MSI 会把整个目录一起打包 |
+| macOS | `<name>.app/Contents/MacOS/<name>-cli`（运行时在 `Contents/lib`），随应用一起签名、公证 |
+| Linux | `/opt/<name>/<name>-cli/bin/<name>-cli`；deb 和 rpm 额外提供 `/usr/bin/<name>-cli` 包装脚本；Flatpak 链接为 `/app/bin/<name>-cli`；AppImage 用 `Foo.AppImage --cli ...` 调用 |
+
+CLI 必须能响应 `--help` 并以退出码 0 结束。`raco rivet package` 和 `release` 会实际运行
+一次打包出来的程序，不满足就判定打包失败，这样安装包里不会出现一个启动不了的 CLI。
+体积代价：CLI 自带一份 Racket 运行时（Windows 上约 20 MB；桌面宿主把运行时作为静态数据
+嵌进可执行文件，没法共用）。
+
+CLI 入口不要依赖 `define-runtime-path` 文件：打包只带走可执行程序和它的运行时，不会带上
+项目的源码目录。需要共享的数据，走产品的数据目录解析器（见下一节），或者放进
+`resources`。
+
 ## 应用数据目录
 
 资源是只读的，随应用一起发布。可变的用户数据——文档、偏好、缓存、数据库——由产品在运行时写入，Rivet 有意不提供相关 API：位置遵循各平台约定，并保持在产品控制之下。
@@ -206,6 +235,7 @@ let dataURL = root!.appendingPathComponent("app/locales/en.json")
 - `linux-desktop-id` 是反向域名；`linux-binary-name` 使用 `[A-Za-z0-9._-]` 且不能为空。
 - 图标和安装器图稿键强制扩展名（`.ico`、`.icns`、`.png`、`.rtf`、`.bmp`）且必须是
   项目相对路径。
+- `cli` 是项目相对路径；打包时该文件必须存在。
 
 ## 兼容性
 

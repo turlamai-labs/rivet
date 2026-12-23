@@ -10,6 +10,7 @@
          racket/path
          racket/string
          racket/system
+         "cli.rkt"
          "linux-native-package.rkt"
          "project.rkt")
 
@@ -96,7 +97,11 @@
       (fprintf out "/usr/share/applications/~a.desktop\n"
                (project-linux-desktop-id project))
       (when (project-linux-icon project)
-        (fprintf out "/usr/share/pixmaps/~a.png\n" name))))
+        (fprintf out "/usr/share/pixmaps/~a.png\n" name))
+      ;; The /usr/bin wrapper mirrors the deb layout; the payload itself is
+      ;; covered by /opt/<name>/*.
+      (when (project-cli project)
+        (fprintf out "/usr/bin/~a\n" (cli-executable-name project)))))
   destination)
 
 (define (create-rpm! project package)
@@ -129,6 +134,11 @@
    project
    (build-path staged (installed-share-root) "pixmaps"
                (string-append name ".png")))
+  (when (project-cli project)
+    (mark-cli-executable! project (build-path staged "opt" name))
+    (write-cli-wrapper! project
+                         (build-path staged "usr" "bin" (cli-executable-name project))
+                         (string-append "/opt/" name)))
   (define spec (build-path spec-dir (string-append name ".spec")))
   (write-rpm-spec! project spec)
   (define output (rpm-installer-path project))

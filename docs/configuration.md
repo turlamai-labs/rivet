@@ -201,6 +201,40 @@ package, and `raco rivet verify` behavior identical on all three platforms.
 
 Projects created before this feature remain valid because all three settings are optional. To embed a Windows icon in an older generated host, add Rivet's conditional `RIVET_WINDOWS_ICON_RC` `ResourceCompile` item from the current host template or regenerate the host project while preserving application UI sources.
 
+## Agent CLI
+
+A product that agents and scripts should be able to drive declares an agent
+CLI: a standalone program named `<name>-cli` that ships inside every package
+next to the desktop app. It is a full Racket program with its own runtime,
+so it runs headless, without the desktop app running, and without loading
+the native host or WebView. The desktop app and the CLI share nothing but
+the product's data directory and the operation code they both call.
+
+- `cli` — a project-relative path to the CLI entry module (for example
+  `"app/cli.rkt"`). The module runs from `(module+ main ...)` with
+  `racket/cmdline`; `racket exe` turns it into the launcher. Optional:
+  projects without the key package exactly as before.
+
+One declaration covers `raco rivet package`, `raco rivet release`, every
+installer format, and verification:
+
+| Platform | Where the program lands |
+| --- | --- |
+| Windows | `<install dir>\<name>-cli\<name>-cli.exe` (runtime DLLs beside it); the MSI harvests the directory |
+| macOS | `<name>.app/Contents/MacOS/<name>-cli` (runtime under `Contents/lib`), signed and notarized with the app |
+| Linux | `/opt/<name>/<name>-cli/bin/<name>-cli`, plus a `/usr/bin/<name>-cli` wrapper in the deb and rpm; Flatpak links it as `/app/bin/<name>-cli`; `Foo.AppImage --cli ...` runs it |
+
+The CLI must answer `--help` with exit code 0; `raco rivet package` and
+`release` run the packaged program once and fail the package if it does
+not, so an installer never ships a CLI that cannot start. Size cost: the CLI
+carries its own Racket runtime (about 20 MB on Windows, where the host
+embeds its runtime as static data and cannot share one).
+
+The CLI entry must not rely on `define-runtime-path` files: only the
+launcher and its runtime are shipped, not the project's source tree. Read
+shared data through the product's data-directory resolver (see below) or
+ship it in `resources`.
+
 ## Application data directories
 
 Resources are read-only and ship with the application. Mutable user data —
@@ -289,6 +323,7 @@ silent default. The non-obvious constraints are:
   `[A-Za-z0-9._-]` and cannot be empty.
 - Icon and installer-art keys enforce their extensions (`.ico`, `.icns`,
   `.png`, `.rtf`, `.bmp`) and are project-relative.
+- `cli` is a project-relative path; the file must exist when packaging.
 
 ## Compatibility
 

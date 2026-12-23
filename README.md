@@ -56,6 +56,7 @@ Rivet fills that gap:
 - **Generated native clients** — Racket declarations become typed Swift and C++ APIs at build time
 - **Real-time charts** — rolling-time-series widgets on every desktop host over one typed data plane (`rivet/chart` ring buffers, gap-detected binary batches); see [docs/chart-series.md](docs/chart-series.md)
 - **Embedded Racket CS** — the Racket runtime lives inside the application process; no external backend process is required
+- **Agent CLI shipped with the app** — declare one `cli` entry in rivet.rktd and every package carries a standalone `<name>-cli` program (signed and notarized with the app) that runs without the desktop app; verification runs it with `--help`. See [docs/configuration.md](docs/configuration.md#agent-cli)
 - **Exact runtime matching** — Rivet stages the installed Racket CS runtime and never silently falls back to a nearby version
 - **Documented ecosystem escape hatches** — generated Agent guidance and `inspect --json` explain when to use a Racket package, a native host API, FFI, an external CLI, or an isolated sidecar, including the release and security checks for each
 

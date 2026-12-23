@@ -8,6 +8,7 @@
          racket/system
          "../rivet/distribution/crypto.rkt"
          "appimage.rkt"
+         "cli.rkt"
          "deb.rkt"
          "entitlements.rkt"
          "flatpak.rkt"
@@ -527,6 +528,10 @@
       [else
        (error 'verify-package!
               "Rivet package verification currently targets Windows, macOS, and Linux")]))
+  ;; The agent CLI is headless, so its check runs on every machine that
+  ;; verifies the package, GUI session or not.
+  (when (project-cli project)
+    (verify-cli! project package))
   (when launch-smoke?
     (cond
       [(gui-session-available?)

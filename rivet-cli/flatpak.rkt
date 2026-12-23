@@ -24,6 +24,7 @@
          "../rivet/distribution/crypto.rkt"
          "../rivet/distribution/identity.rkt"
          "artifact-file.rkt"
+         "cli.rkt"
          "linux-native-package.rkt"
          "project.rkt")
 
@@ -172,7 +173,17 @@
     (list "      - mkdir -p /app/bin"
           (format "      - ln -sf ~a ~a"
                   (shell-quote (format "/app/~a/~a" name binary))
-                  (shell-quote (format "/app/bin/~a" binary)))))
+                  (shell-quote (format "/app/bin/~a" binary))))
+    ;; The shipped agent CLI joins the app in /app/bin, which Flatpak puts on
+    ;; PATH for `flatpak run --command=<name>-cli`.
+    (if (project-cli project)
+        (list
+         (format "      - ln -sf ~a ~a"
+                 (shell-quote
+                  (string-append "/app/" name "/" (packaged-cli-relative-path project)))
+                 (shell-quote
+                  (string-append "/app/bin/" (cli-executable-name project)))))
+        '()))
    "\n"))
 
 (define (write-flatpak-desktop-entry! project destination)

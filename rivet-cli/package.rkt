@@ -7,6 +7,7 @@
          racket/string
          racket/system
          "build.rkt"
+         "cli.rkt"
          "entitlements.rkt"
          "linux-package.rkt"
          "project.rkt"
@@ -192,7 +193,7 @@
        (copy-directory/files source (build-path destination entry))]
       [else (copy-file source (build-path destination entry))])))
 
-(define (package-windows! project stage name production?)
+(define (package-windows! project stage name production? cli-distribution)
   (define architecture
     (case (system-type 'arch)
       [(aarch64 arm64) "arm64"]
@@ -201,26 +202,40 @@
     (project-path project "dist" (string-append name "-windows-" architecture)))
   (make-directory* (path-only destination))
   (copy-windows-release! stage destination)
+  ;; The agent CLI lands in <name>-cli/ beside the host; the MSI harvests the
+  ;; whole package directory, so it needs no separate file list.
+  (define packaged-cli
+    (and cli-distribution (place-cli! project cli-distribution destination)))
   (when production?
     (define settings (load-windows-production-signing))
-    ;; Sign Rivet's application executable. Bundled Windows App SDK/Racket DLLs
-    ;; remain byte-for-byte upstream artifacts instead of being re-signed.
-    (sign-windows-production! (build-path destination "RivetHost.exe") settings))
+    ;; Sign Rivet's application executable and the shipped CLI. Bundled
+    ;; Windows App SDK/Racket DLLs remain byte-for-byte upstream artifacts
+    ;; instead of being re-signed.
+    (define executables
+      (cons (build-path destination "RivetHost.exe")
+            (if packaged-cli (list packaged-cli) '())))
+    (for ([executable (in-list executables)])
+      (sign-windows-production! executable settings)))
   destination)
 
 (module+ test-support
   (provide copy-windows-release!))
 
-(define (package-linux! project stage name)
+(define (package-linux! project stage name cli-distribution)
   (define destination
     (project-path project "dist" (linux-package-directory-name project)))
   (make-directory* (path-only destination))
   (copy-tree! stage destination)
   (file-or-directory-permissions
    (build-path destination (project-linux-binary-name project)) #o755)
+  ;; deb and rpm copy the package directory under /opt/<name> wholesale;
+  ;; their wrappers name <name>-cli/bin/<name>-cli.
+  (when cli-distribution
+    (place-cli! project cli-distribution destination))
   destination)
 
-(define (sign-macos! codesign identity entitlements racket-framework app production?)
+(define (sign-macos! codesign identity entitlements racket-framework app production?
+                     [packaged-cli #f])
   ;; Hardened runtime (`--options runtime`) is for production distribution:
   ;; with an ad-hoc development signature, its library validation rejects
   ;; the embedded ad-hoc Racket dylib at launch with a misleading
@@ -250,6 +265,25 @@
          'package-project!
          codesign
          (append common (list (path->string racket-framework))))
+  (when packaged-cli
+    ;; The shipped CLI brings its own Racket runtime under Contents/lib.
+    ;; codesign treats that directory as plain resources, so the dylibs are
+    ;; signed file by file (non-code files fail harmlessly and are skipped);
+    ;; the launcher itself is nested code next to the app executable and
+    ;; takes the app's entitlements, which the Racket runtime inside it needs
+    ;; under the hardened runtime.
+    (define lib (build-path app "Contents" "lib"))
+    (when (directory-exists? lib)
+      (for ([path (in-directory lib)]
+            #:when (file-exists? path))
+        (system*/exit-code codesign
+                           (append common (list (path->string path))))))
+    (apply run!
+           'package-project!
+           codesign
+           (append common
+                   (list "--entitlements" (path->string entitlements)
+                         (path->string packaged-cli)))))
   (apply run!
          'package-project!
          codesign
@@ -294,7 +328,7 @@
              #:when (regexp-match? #rx"[.]bundle$" (path->string entry)))
     (path->string entry)))
 
-(define (package-macos! project stage name production?)
+(define (package-macos! project stage name production? cli-distribution)
   (define dist (project-path project "dist"))
   (make-directory* dist)
   (define app (build-path dist (string-append name ".app")))
@@ -359,6 +393,13 @@
   (copy-macos-bundle! (build-path stage "Frameworks" "Racket.framework")
                       racket-framework)
 
+  ;; The agent CLI is a second executable in Contents/MacOS with its own
+  ;; Racket runtime under Contents/lib; both are signed before the bundle is
+  ;; sealed. Contents/lib is a new directory (the host uses Racket.framework),
+  ;; so it never collides with the host's code.
+  (define packaged-cli
+    (and cli-distribution (place-cli! project cli-distribution contents)))
+
   ;; SwiftPM resource bundles are looked up by Bundle.module at the .app root
   ;; next to Contents/, which codesign rejects ("unsealed contents present in
   ;; the bundle root") and nested signing cannot fix because the generated
@@ -418,13 +459,14 @@
                   entitlements
                   racket-framework
                   app
-                  #t)
+                  #t
+                  packaged-cli)
      (notarize-macos! project
-                       app
-                       name
-                       (macos-signing-notary-profile settings))]
+                      app
+                      name
+                      (macos-signing-notary-profile settings))]
     [else
-     (sign-macos! codesign "-" entitlements racket-framework app #f)])
+     (sign-macos! codesign "-" entitlements racket-framework app #f packaged-cli)])
   app)
 
 (define (package-project! project
@@ -445,22 +487,32 @@
   (define stage (path-only executable))
   (define name (project-name project))
 
-  (define packaged
-    (case (system-type 'os)
-      [(windows) (package-windows! project stage name production?)]
-      [(macosx) (package-macos! project stage name production?)]
-      [(unix) (package-linux! project stage name)]
-      [else
-       (error 'package-project!
-              "Rivet packages currently target Windows, macOS, and Linux")]))
+  ;; The declared CLI is built once here and placed by the platform packager;
+  ;; the scratch tree is gone once packaging has finished either way.
+  (define cli-distribution
+    (and (project-cli project) (build-cli-distribution! project)))
+  (dynamic-wind
+   void
+   (lambda ()
+     (define packaged
+       (case (system-type 'os)
+         [(windows) (package-windows! project stage name production? cli-distribution)]
+         [(macosx) (package-macos! project stage name production? cli-distribution)]
+         [(unix) (package-linux! project stage name cli-distribution)]
+         [else
+          (error 'package-project!
+                 "Rivet packages currently target Windows, macOS, and Linux")]))
 
-  ;; `package` should never report success for an artifact that still depends
-  ;; on the developer machine. Production mode additionally verifies the
-  ;; platform trust/notarization result.
-  (verify-package! project packaged
-                   #:production? production?
-                   #:launch-smoke? launch-smoke?)
-  packaged)
+     ;; `package` should never report success for an artifact that still depends
+     ;; on the developer machine. Production mode additionally verifies the
+     ;; platform trust/notarization result.
+     (verify-package! project packaged
+                      #:production? production?
+                      #:launch-smoke? launch-smoke?)
+     packaged)
+   (lambda ()
+     (when cli-distribution
+       (delete-directory/files (path-only cli-distribution))))))
 
 (module+ test-support
   (provide staged-swiftpm-bundles
