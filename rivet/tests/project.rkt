@@ -33,12 +33,25 @@
                      'dialog "branding/wizard-dialog.bmp")
              'macos-min-version "14.1"
              'windows-min-version "10.0.19045.0"
+             'cli-entry (list (hasheq 'module "src/cli.rkt")
+                              (hasheq 'name "fb-helper"
+                                      'module "tools/helper.rkt"
+                                      'smoke-arguments '("--help")))
              'backend "app/backend.rkt"
              'module "backend"
              'entry "start"
              'protocol 1))
     (define project (load-project temp-root))
     (check-equal? (project-name project) "demo")
+    ;; Declared agent entries resolve their default executable name from the
+    ;; project name and keep their smoke arguments; order is preserved.
+    (check-equal? (project-cli-entries project)
+                  (list (hash 'name "demo"
+                              'module "src/cli.rkt"
+                              'smoke-arguments '("version"))
+                        (hash 'name "fb-helper"
+                              'module "tools/helper.rkt"
+                              'smoke-arguments '("--help"))))
     (check-equal? (project-display-name project) "Demo App")
     (check-equal? (project-publisher project) "Example Company")
     (check-equal? (project-version project) "1.2.3")
@@ -88,6 +101,33 @@
     (check-false (project-windows-license legacy-project))
     (check-equal? (project-windows-installer-bitmaps legacy-project)
                   (hasheq))
+    (check-equal? (project-cli-entries legacy-project) '())
+
+    ;; Agent command-line entries: module is mandatory and project-relative,
+    ;; names are installer-safe and unique (case-insensitively, since Windows
+    ;; file names collide), and smoke arguments are strings.
+    (define (cli-entry-config entries)
+      (hasheq 'name "demo"
+              'cli-entry entries
+              'backend "app/backend.rkt"
+              'module "backend"
+              'entry "start"
+              'protocol 1))
+    (for ([bad-entries (in-list (list (hasheq 'module "src/cli.rkt")
+                                      "src/cli.rkt"
+                                      (list (hasheq 'name "tool"))
+                                      (list (hasheq 'module "src/cli.txt"))
+                                      (list (hasheq 'module "../cli.rkt"))
+                                      (list (hasheq 'module "src/cli.rkt" 'name "bad name"))
+                                      (list (hasheq 'module "src/cli.rkt" 'name "-switch"))
+                                      (list (hasheq 'module "src/cli.rkt" 'smoke-arguments "version"))
+                                      (list (hasheq 'module "src/cli.rkt" 'smoke-arguments '(1)))
+                                      (list (hasheq 'module "src/cli.rkt" 'name "Tool")
+                                            (hasheq 'module "src/other.rkt" 'name "tool"))
+                                      (list (hasheq 'module "src/cli.rkt")
+                                            (hasheq 'module "src/cli.rkt"))))])
+      (write-config (cli-entry-config bad-entries))
+      (check-exn exn:fail? (lambda () (load-project temp-root))))
 
     (write-config
      (hasheq 'name "demo"

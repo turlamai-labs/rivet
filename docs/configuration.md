@@ -22,6 +22,7 @@ Example:
                                 (description . "Hello Document"))))
   (resources . ("assets" "locales/en.json"))
   (device-rpcs . (current-score refresh-score))
+  (cli-entry . (#hasheq((module . "src/cli.rkt"))))
   (windows-icon . "branding/app.ico")
   (macos-icon . "branding/app.icns")
   (dmg-background . "branding/dmg-background.png")
@@ -149,6 +150,7 @@ strings. Only declare languages the application itself already ships.
   `fulcrum`. It defaults to `RivetHost` so existing projects build unchanged,
   and must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`. The value flows through build,
   package, verify, the launch smoke and the generated `.desktop` entry.
+- `cli-entry` — an optional list of agent command-line entries shipped next to the desktop host, such as `(#hasheq((name . "fileboundary") (module . "src/cli.rkt")))`. Each `module` is a project-relative `.rkt` file; `raco rivet build` turns it into a standalone executable with `raco exe` (the module closure and Racket boot files are embedded, so it runs without a Racket installation) and places it in the package root as `name` (default: the project name; letters, digits, `.`, `_`, `-`; unique per project). The Windows portable package and MSI carry the executable, the MSI adds the install folder to the machine `PATH`, and production signing signs it like the host. `raco rivet verify` requires each executable to accept its `smoke-arguments` (default `("version")`) with exit code 0 from the package directory with no Racket on `PATH`. Set `smoke-arguments` explicitly for a CLI without a `version` command. `raco rivet inspect --json` lists the entries under `project.cli-entries`. Windows packages only for now: a declared entry fails the build on macOS and Linux until the bundle and image assemblies place it (issue #555).
 - `linux-formats` — an optional subset of `("deb" "rpm" "appimage" "flatpak")` selecting which native Linux installer formats `raco rivet release` builds. The default builds deb, rpm, and AppImage; the signed tar.gz update payload is always produced regardless. Enabling `"flatpak"` additionally requires `flatpak-finish-args`.
 - `flatpak-finish-args` — the Flatpak sandbox surface, required when `linux-formats` contains `"flatpak"`: a list of permissions such as `("--socket=x11" "--device=dri" "--share=ipc")`. Rivet deliberately supplies no defaults because the sandbox is a product security decision; an explicitly empty list is allowed for an application that needs no permissions.
 - `flatpak-manifest` — an optional project-relative `.yml`/`.yaml` manifest that replaces the generated one verbatim. It runs in a staging directory containing the release tar.gz under its normal name and must use the project identifier as its `app-id`; use it only for a payload shape the generated module cannot express. Without it, Rivet generates the manifest from the project identity and its pinned runtime/module closure.

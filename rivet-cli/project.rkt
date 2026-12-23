@@ -42,6 +42,11 @@
          project-flatpak-manifest
          project-share-paths
          project-linux-binary-name
+         project-cli-entries
+         cli-entry-name
+         cli-entry-module
+         cli-entry-smoke-arguments
+         cli-entry-file-name
          project-macos-min-version
          project-windows-min-version)
 
@@ -106,6 +111,24 @@
        (let ([suffix (path-get-extension (string->path value))])
          (and suffix
               (string-ci=? (bytes->string/utf-8 suffix) extension)))))
+
+;; Declared agent command-line entries (see the `cli-entry` validation below).
+;; `name` defaults to the project name; `smoke-arguments` defaults to a
+;; single `version` argument, which the packaged executable must accept with
+;; exit code 0 before `raco rivet verify` passes.
+(define (cli-entry-name item [default-name #f])
+  (hash-ref item 'name (lambda () default-name)))
+
+(define (cli-entry-module item)
+  (hash-ref item 'module))
+
+(define (cli-entry-smoke-arguments item)
+  (hash-ref item 'smoke-arguments (lambda () '("version"))))
+
+;; The staged / installed file name: `.exe` on Windows, bare elsewhere.
+(define (cli-entry-file-name item [default-name #f])
+  (string-append (cli-entry-name item default-name)
+                 (if (eq? (system-type 'os) 'windows) ".exe" "")))
 
 (define (validate-config path value)
   (define (required key predicate description)
@@ -317,6 +340,32 @@
                    (positive? (string-length v))
                    (regexp-match? #px"^[A-Za-z0-9][A-Za-z0-9._-]*$" v)))
             "executable file name such as \"fulcrum\" (letters, digits, '.', '_', '-')")
+  ;; Agent command-line entries shipped next to the desktop host. Each entry
+  ;; names a project-relative Racket module whose `raco exe` build becomes
+  ;; `<name>` (default: the project name) in the package root, so scripts and
+  ;; agents call the product without a source checkout or a Racket install.
+  (optional 'cli-entry
+            (lambda (v)
+              (and (list? v)
+                   (andmap (lambda (item)
+                             (and (hash? item)
+                                  (path-string-has-extension?
+                                   (hash-ref item 'module #f) ".rkt")
+                                  (let ([name (hash-ref item 'name #f)])
+                                    (or (not name)
+                                        (and (string? name)
+                                             (regexp-match? #px"^[A-Za-z0-9][A-Za-z0-9._-]*$" name))))
+                                  (let ([smoke (hash-ref item 'smoke-arguments #f)])
+                                    (or (not smoke)
+                                        (and (list? smoke)
+                                             (andmap string? smoke))))))
+                           v)
+                   (= (length v) (length (remove-duplicates v)))
+                   ;; Nameless entries all default to the project name, so they
+                   ;; collide with each other just like explicit duplicates.
+                   (let ([names (map (lambda (item) (cli-entry-name item "project-name")) v)])
+                     (= (length names) (length (remove-duplicates names string-ci=?))))))
+            "list of unique hashes with a project-relative .rkt module, an optional executable name (letters, digits, '.', '_', '-') and optional smoke-arguments strings")
   ;; Paths a product reads from a shared or mapped location. `raco rivet
   ;; doctor` reports each mapped drive's redirector status, so a product does
   ;; not discover a dead department share only when its RPC loop stalls.
@@ -497,6 +546,14 @@
 ;; verify, and the launch smoke.
 (define (project-linux-binary-name project)
   (project-ref project 'linux-binary-name (lambda () "RivetHost")))
+
+;; The declared agent command-line entries, with the project name applied as
+;; the default executable name. Projects without `cli-entry` build unchanged.
+(define (project-cli-entries project)
+  (for/list ([item (in-list (project-ref project 'cli-entry (lambda () '())))])
+    (hash 'name (cli-entry-name item (project-name project))
+          'module (cli-entry-module item)
+          'smoke-arguments (cli-entry-smoke-arguments item))))
 
 (define (project-macos-min-version project)
   (project-ref project

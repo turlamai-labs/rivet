@@ -194,7 +194,10 @@
     (unless signtool
       (error who
              "signtool.exe was not found; install the Windows SDK to verify Authenticode production packages"))
-    (run-command! who signtool "verify" "/pa" "/v" (path->string executable)))
+    (run-command! who signtool "verify" "/pa" "/v" (path->string executable))
+    (for ([entry (in-list (project-cli-entries project))])
+      (run-command! who signtool "verify" "/pa" "/v"
+                   (path->string (build-path package (cli-entry-file-name entry))))))
   package)
 
 (define (verify-linux-production-installer! project package)
@@ -527,6 +530,33 @@
       [else
        (error 'verify-package!
               "Rivet package verification currently targets Windows, macOS, and Linux")]))
+  (define who 'verify-package!)
+  ;; Every declared agent command-line entry must be in the package and accept
+  ;; its smoke arguments with exit code 0, from the package directory and
+  ;; without a Racket installation on PATH.
+  (define cli-executables
+    (for/list ([entry (in-list (project-cli-entries project))])
+      (define cli (build-path package (cli-entry-file-name entry)))
+      (required-file! who cli "packaged command-line executable")
+      (define separator (if (eq? (system-type 'os) 'windows) ";" ":"))
+      (define clean-path
+        (string-join
+         (for/list ([dir (in-list (string-split (getenv "PATH") separator))]
+                    #:unless (regexp-match? #rx"(?i:racket)" dir))
+           dir)
+         separator))
+      (parameterize ([current-directory package]
+                     [current-environment-variables
+                      (environment-variables-copy (current-environment-variables))])
+        (putenv "PATH" clean-path)
+        (unless (apply system* (path->string cli) (hash-ref entry 'smoke-arguments))
+          (raise-arguments-error who
+                                 "packaged command-line executable failed its smoke arguments"
+                                 "executable" cli
+                                 "arguments" (hash-ref entry 'smoke-arguments))))
+      (printf "rivet: command-line smoke passed: ~a ~a\n"
+              cli (string-join (hash-ref entry 'smoke-arguments) " "))
+      cli))
   (when launch-smoke?
     (cond
       [(gui-session-available?)

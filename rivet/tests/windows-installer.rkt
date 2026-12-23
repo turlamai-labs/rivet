@@ -66,6 +66,19 @@
                     "legacy projects must use the display name as their publisher")
 (check-regexp-match #rx"Scope=\"perMachine\"" plain-source
                     "the existing elevated installation scope must remain explicit")
+(check-false (regexp-match? #rx"CliPathEnvironment" plain-source)
+             "projects without a command-line entry must not touch PATH")
+(define cli-source
+  (wix-source-for (hasheq 'cli-entry
+                          (list (hasheq 'name "smoke-tool" 'module "src/cli.rkt")))))
+(check-regexp-match #rx"<Environment Id=\"CliPathEnvironment\" Name=\"PATH\" Value=\"[[]INSTALLFOLDER]\" Part=\"last\" Action=\"set\" System=\"yes\" />"
+                    cli-source
+                    "a declared command-line entry must put the install folder on the machine PATH")
+(check-regexp-match #rx"<RegistryValue Root=\"HKLM\" Key=\"Software\\\\dev\\.rivet\\.smoke\\\\CliPath\"[^>]*KeyPath=\"yes\" />"
+                    cli-source
+                    "the PATH component needs an HKLM key path so MSI can track it")
+(check-false (regexp-match? #rx"Permanent" cli-source)
+             "uninstalling must remove the PATH entry")
 (check-regexp-match #px"UpgradeCode=\"[0-9a-f]{8}-" plain-source
                     "the upgrade code must be derived, not the shared hardcoded constant")
 (check-false (regexp-match? #rx"6B7D0F2E-8B9D-4FB5-9F69-1B12E50F60C1" plain-source)
