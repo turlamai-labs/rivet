@@ -187,6 +187,9 @@ jobs:
           appimage="$(find "$RUNNER_TEMP/installers/v2" -type f -name '*.AppImage' -print -quit)"
           test -n "$appimage"
           chmod +x "$appimage"
+          # The shipped agent CLI: `Foo.AppImage --cli ...` runs it headless
+          # before the GUI launch below.
+          "$appimage" --cli --help >"$diagnostics/cli-help.json"
           "$appimage" >"$diagnostics/application.log" 2>&1 &
           app_pid=$!
           for _ in $(seq 1 50); do
@@ -268,6 +271,9 @@ jobs:
           test -f /usr/share/applications/Smoke.desktop
           test -f /usr/share/pixmaps/Smoke.png
           desktop-file-validate /usr/share/applications/Smoke.desktop
+          # The shipped agent CLI: its /usr/bin wrapper must reach the payload.
+          test -x /usr/bin/Smoke-cli
+          /usr/bin/Smoke-cli --help >"$diagnostics/cli-help.json"
           test "$(cat /opt/Smoke/app/assets/nested/product.txt)" = packaged-resource-v1
           assert_user_state
 
@@ -426,6 +432,9 @@ jobs:
           test -f /usr/share/applications/Smoke.desktop
           test -f /usr/share/pixmaps/Smoke.png
           desktop-file-validate /usr/share/applications/Smoke.desktop
+          # The shipped agent CLI: its /usr/bin wrapper must reach the payload.
+          test -x /usr/bin/Smoke-cli
+          /usr/bin/Smoke-cli --help >"$diagnostics/cli-help.json"
           test "$(cat /opt/Smoke/app/assets/nested/product.txt)" = packaged-resource-v1
           assert_user_state
 
@@ -615,6 +624,8 @@ jobs:
           app_id="$(flatpak list --user --columns=application | grep -i '\.smoke$' | head -1)"
           test -n "$app_id"
           flatpak info --user "$app_id" | tee "$diagnostics/flatpak-info.txt"
+          # The shipped agent CLI is linked into /app/bin by the manifest.
+          flatpak run --command=Smoke-cli --user "$app_id" --help >"$diagnostics/cli-help.json"
           flatpak uninstall --user -y "$app_id"
           sha256sum "$bundle" > "$diagnostics/SHA256SUMS"
           raco rivet doctor --json > "$diagnostics/doctor.json"
