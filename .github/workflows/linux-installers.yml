@@ -625,7 +625,11 @@ jobs:
           test -n "$app_id"
           flatpak info --user "$app_id" | tee "$diagnostics/flatpak-info.txt"
           # The shipped agent CLI is linked into /app/bin by the manifest.
-          flatpak run --command=Smoke-cli --user "$app_id" --help >"$diagnostics/cli-help.json"
+          # Hosted runners have no user namespaces for bwrap, so `flatpak
+          # run` cannot start; check the deployed link instead.
+          cli_link="$(flatpak info --user --show-location "$app_id")/files/bin/Smoke-cli"
+          test -L "$cli_link"
+          test -x "$(readlink -f "$cli_link")"
           flatpak uninstall --user -y "$app_id"
           sha256sum "$bundle" > "$diagnostics/SHA256SUMS"
           raco rivet doctor --json > "$diagnostics/doctor.json"
