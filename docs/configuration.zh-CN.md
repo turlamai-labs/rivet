@@ -22,6 +22,7 @@ Rivet 应用由项目根目录的 `rivet.rktd` 文件配置。
                                 (description . "Hello Document"))))
   (resources . ("assets" "locales/en.json"))
   (device-rpcs . (current-score refresh-score))
+  (cli-entry . (#hasheq((module . "src/cli.rkt"))))
   (windows-icon . "branding/app.ico")
   (macos-icon . "branding/app.icns")
   (dmg-background . "branding/dmg-background.png")
@@ -117,6 +118,7 @@ Rivet 应用由项目根目录的 `rivet.rktd` 文件配置。
   `RivetHost`，使既有项目构建结果不变；必须匹配
   `^[A-Za-z0-9][A-Za-z0-9._-]*$`。该值会贯穿 build、package、verify、启动
   冒烟测试和生成的 `.desktop` 条目。
+- `cli-entry` — 可选的 agent 命令行入口列表，随桌面程序一起交付，例如 `(#hasheq((name . "fileboundary") (module . "src/cli.rkt")))`。每个 `module` 是项目相对的 `.rkt` 文件；`raco rivet build` 用 `raco exe` 把它构建成独立可执行文件（模块闭包和 Racket 启动文件都嵌在里面，没有安装 Racket 也能运行），以 `name` 为文件名（默认取项目名；只允许字母、数字、`.`、`_`、`-`，项目内唯一）放进包根目录。Windows 便携包和 MSI 都会带上它，MSI 安装时把安装目录加入系统 `PATH`，生产签名与主程序一视同仁。`raco rivet verify` 要求每个可执行文件在包目录内、`PATH` 上没有 Racket 的情况下，用它的 `smoke-arguments`（默认 `("version")`）运行并以 0 退出；没有 `version` 命令的 CLI 要显式设置 `smoke-arguments`。`raco rivet inspect --json` 在 `project.cli-entries` 下列出入口。目前只支持 Windows 包：在 macOS 和 Linux 上声明入口会直接让构建失败，直到 bundle 和镜像组装也能放置它（issue #555）。
 - `linux-formats` — 可选子集 `("deb" "rpm" "appimage" "flatpak")`，选择 `raco rivet release` 构建哪些原生 Linux 安装格式。默认构建 deb、rpm 和 AppImage；签名的 tar.gz 更新负载无论如何都会生成。启用 `"flatpak"` 时还必须声明 `flatpak-finish-args`。
 - `flatpak-finish-args` — Flatpak 沙箱权限面，`linux-formats` 包含 `"flatpak"` 时必填：权限列表，例如 `("--socket=x11" "--device=dri" "--share=ipc")`。Rivet 刻意不提供默认值，因为沙箱是产品的安全决策；确实不需要任何权限的应用可显式声明空列表。
 - `flatpak-manifest` — 可选的项目相对 `.yml`/`.yaml` manifest，会原样替换生成的 manifest。它在包含正常命名 tar.gz 的暂存目录中运行，且 `app-id` 必须使用项目 identifier；仅在生成的模块无法表达 payload 形态时使用。不声明时，Rivet 按项目身份及其固定的 runtime/模块闭包生成 manifest。

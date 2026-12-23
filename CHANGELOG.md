@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Ship agent command-line executables with Windows packages. A project declares `cli-entry` entries (`module`, optional `name` and `smoke-arguments`) in rivet.rktd; `raco rivet build` turns each into a standalone executable with `raco exe` and places it in the package root, the portable package and MSI carry it, the MSI adds the install folder to the machine `PATH` and removes it on uninstall, and production signing signs it like the host. `raco rivet verify` requires each executable to accept its smoke arguments from the package with no Racket on `PATH`, and `raco rivet inspect --json` lists the entries under `project.cli-entries`. Projects without `cli-entry` build unchanged; a declared entry on macOS or Linux fails the build until the bundle and image assemblies place it (#555).
+
 - Raise the Waybill dependency floor to 0.4.4 and delegate bounded sidecar HTTPS transfer. Preserve Rivet's HTML response rejection, progress cadence and optional digest; add scoped CA trust, strict HTTP 200 and HTTPS redirects, framing checks and private staging cleanup. Replace obsolete private HTTP tests with public TLS adapter regressions.
 
 - Raise the Waybill dependency floor to 0.4.3 for the signed-artifact response framing fix. Delegate complete selected-artifact HTTPS transfer, integrity and staged publication; preserve destination on precommit failure. Progress callbacks now run on the transport worker, optional total timeout includes connection, and HTTP 200 error bodies are checked against the signed size/digest instead of Content-Type alone. Keep unsigned sidecar response policy separate.

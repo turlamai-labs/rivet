@@ -203,9 +203,13 @@
   (copy-windows-release! stage destination)
   (when production?
     (define settings (load-windows-production-signing))
-    ;; Sign Rivet's application executable. Bundled Windows App SDK/Racket DLLs
-    ;; remain byte-for-byte upstream artifacts instead of being re-signed.
-    (sign-windows-production! (build-path destination "RivetHost.exe") settings))
+    ;; Sign Rivet's application executable and every packaged agent command-line
+    ;; executable. Bundled Windows App SDK/Racket DLLs remain byte-for-byte
+    ;; upstream artifacts instead of being re-signed.
+    (sign-windows-production! (build-path destination "RivetHost.exe") settings)
+    (for ([entry (in-list (project-cli-entries project))])
+      (sign-windows-production!
+       (build-path destination (cli-entry-file-name entry)) settings)))
   destination)
 
 (module+ test-support

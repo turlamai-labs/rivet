@@ -228,7 +228,13 @@
               'release-channel
               (symbol->string (project-release-channel project))
               'protocol
-              (project-ref project 'protocol))
+              (project-ref project 'protocol)
+              'cli-entries
+              (for/list ([entry (in-list (project-cli-entries project))])
+                (hash 'name (hash-ref entry 'name)
+                      'executable (cli-entry-file-name entry)
+                      'module (hash-ref entry 'module)
+                      'smoke-arguments (hash-ref entry 'smoke-arguments))))
         'backend
         (hash 'source
               (source-report project backend 'file)

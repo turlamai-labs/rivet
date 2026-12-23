@@ -720,17 +720,44 @@
      (compile-backend! project runtime stage)
      (copy-project-resources! project stage)
      (write-app-info! project stage)
-     (case (system-type 'os)
-    [(windows)
-     (build-windows! project runtime stage configuration self-contained?
-                     clean-native?)]
-    [(macosx)
-     (build-macos! project runtime stage configuration clean-native?)]
-    [(unix)
-     (build-linux! project runtime stage configuration)]
-    [else
-     (error 'build-project!
-            "Rivet native hosts currently target Windows, macOS, and Linux")])]))
+     (define executable
+       (case (system-type 'os)
+         [(windows)
+          (build-windows! project runtime stage configuration self-contained?
+                          clean-native?)]
+         [(macosx)
+          (build-macos! project runtime stage configuration clean-native?)]
+         [(unix)
+          (build-linux! project runtime stage configuration)]
+         [else
+          (error 'build-project!
+                 "Rivet native hosts currently target Windows, macOS, and Linux")]))
+     (build-cli-entries! project stage)
+     executable]))
+
+;; Agent command-line entries declared in rivet.rktd. `raco exe` embeds the
+;; module closure and the Racket boot files, so the output runs straight from
+;; the package without a source checkout or a Racket installation. Only the
+;; Windows package layout ships them today; the macOS bundle and Linux image
+;; assemblies place the host inside an image and are tracked in #555, so a
+;; declared entry on those platforms fails the build instead of silently
+;; disappearing from the distributable.
+(define (build-cli-entries! project stage)
+  (define entries (project-cli-entries project))
+  (unless (null? entries)
+    (unless (eq? (system-type 'os) 'windows)
+      (raise-arguments-error
+       'build-project!
+       "cli-entry packaging currently supports Windows packages only"
+       "entries" (map (lambda (entry) (hash-ref entry 'name)) entries))))
+  (define raco (resolve-raco-executable))
+  (for/list ([entry (in-list entries)])
+    (define output (build-path stage (cli-entry-file-name entry)))
+    (parameterize ([current-directory (rivet-project-root project)])
+      (run! 'build-project!
+            raco "exe" "-o" (path->string output)
+            (hash-ref entry 'module)))
+    output))
 
 (define (dev-project! project)
   ;; Development should start the generated app on a clean machine, not fail
@@ -771,4 +798,5 @@
            required-project-icon
            prepare-windows-icon-resource!
            compile-backend-module-bundle!
-           check-project-schema-baseline!))
+           check-project-schema-baseline!
+           build-cli-entries!))

@@ -177,6 +177,10 @@
   (define schemes (project-url-schemes project))
   (define associations (project-file-associations project))
   (define registrations? (or (pair? schemes) (pair? associations)))
+  ;; Packaged agent command-line executables are harvested with the rest of
+  ;; the package; the installer additionally puts the install folder on the
+  ;; machine PATH so `fileboundary version` works from any new terminal.
+  (define cli-entries (project-cli-entries project))
   ;; Add/Remove Programs shows a generic tile unless the package pins an
   ;; icon; the shortcuts and the exe already carry the resource icon. The
   ;; elements must author as direct Package children: WiX drops unreferenced
@@ -260,6 +264,14 @@
       ;; preserving the runtime/res hierarchy without a second file list.
       (fprintf out "    <Files Include=\"~a\\**\" />\n"
                (xml-escape (path->string package)))
+      (unless (null? cli-entries)
+        ;; Machine-scoped PATH entry so every user's new terminal finds the
+        ;; packaged command-line executables. MSI removes the value on
+        ;; uninstall because the component is not Permanent; the registry
+        ;; value is only the component's key path.
+        (fprintf out
+                 "    <Component Id=\"CliPathEnvironmentComponent\" Guid=\"*\">\n      <Environment Id=\"CliPathEnvironment\" Name=\"PATH\" Value=\"[INSTALLFOLDER]\" Part=\"last\" Action=\"set\" System=\"yes\" />\n      <RegistryValue Root=\"HKLM\" Key=\"Software\\~a\\CliPath\" Name=\"InstallFolder\" Type=\"integer\" Value=\"1\" KeyPath=\"yes\" />\n    </Component>\n"
+                 (xml-escape identifier)))
       (when registrations?
         (display "    <Component Id=\"NativeActivationRegistration\" Guid=\"*\">\n" out)
         ;; This MSI uses Scope="perMachine". Install activation registrations in
