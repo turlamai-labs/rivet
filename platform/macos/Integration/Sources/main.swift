@@ -24,8 +24,6 @@ private final class DiagnosticCapture: @unchecked Sendable {
 
 #if arch(arm64)
 private let benchmarkArchitecture = "arm64"
-#elseif arch(x86_64)
-private let benchmarkArchitecture = "x64"
 #else
 private let benchmarkArchitecture = "unknown"
 #endif

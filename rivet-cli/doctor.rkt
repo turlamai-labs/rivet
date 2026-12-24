@@ -11,6 +11,7 @@
          setup/dirs
          "../rivet/share-watch.rkt"
          "codegen.rkt"
+         "host.rkt"
          "i18n.rkt"
          "project.rkt"
          "runtime.rkt"
@@ -174,10 +175,11 @@
                     (hash-ref report 'dumpbin)))]
       [(macosx)
        (define report (macos-tools-report))
-       (values #t
+       (values (apple-silicon-macos-host?)
                "SwiftUI / AppKit"
                report
-               (and (hash-ref report 'swift)
+               (and (apple-silicon-macos-host?)
+                    (hash-ref report 'swift)
                     (hash-ref report 'xcodebuild)
                     (hash-ref report 'otool)
                     (hash-ref report 'codesign)
@@ -264,7 +266,13 @@
   (define (add! title detail)
     (set! fixes (cons (cons title detail) fixes)))
 
-  (unless (hash-ref report 'supported)
+  (when (and (string=? (hash-ref report 'os) "macosx")
+             (not (hash-ref report 'supported)))
+    (add! "Unsupported Mac architecture"
+          "Rivet builds for Apple silicon Macs only. Build and package on a Mac with Apple silicon (M1 or later)."))
+
+  (unless (or (hash-ref report 'supported)
+              (string=? (hash-ref report 'os) "macosx"))
     (add! "Unsupported host platform"
           "Rivet builds first-party hosts on Windows, macOS, and Linux. Use one of those systems for `raco rivet dev`, `build`, and `package`."))
 

@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Drop Intel macOS. macOS Tahoe 26 is the last macOS for Intel Macs, so Rivet builds for Apple silicon Macs only: `raco rivet build` and `doctor` refuse an Intel Mac, the Intel entitlement policy and the `macos-15-intel` architecture gate are removed, and the updater no longer carries an x64 macOS branch. Windows x64 and Linux x64 are unchanged.
+
 - Raise the Waybill dependency floor to 0.4.4 and delegate bounded sidecar HTTPS transfer. Preserve Rivet's HTML response rejection, progress cadence and optional digest; add scoped CA trust, strict HTTP 200 and HTTPS redirects, framing checks and private staging cleanup. Replace obsolete private HTTP tests with public TLS adapter regressions.
 
 - Raise the Waybill dependency floor to 0.4.3 for the signed-artifact response framing fix. Delegate complete selected-artifact HTTPS transfer, integrity and staged publication; preserve destination on precommit failure. Progress callbacks now run on the transport worker, optional total timeout includes connection, and HTTP 200 error bodies are checked against the signed size/digest instead of Content-Type alone. Keep unsigned sidecar response policy separate.

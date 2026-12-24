@@ -11,6 +11,7 @@
          "project.rkt"
          "racket-executable.rkt"
          "runtime.rkt"
+         "host.rkt"
          "windows-tools.rkt")
 
 (provide build-project!
@@ -704,6 +705,7 @@
                         #:self-contained? [self-contained? #f]
                         #:clean-native? [clean-native? #f]
                         #:ios? [ios? #f])
+  (check-apple-silicon-host! 'build-project!)
   (check-project-schema-baseline! project)
   (generate-clients! project)
   (define stage (project-path project ".rivet" "stage"))

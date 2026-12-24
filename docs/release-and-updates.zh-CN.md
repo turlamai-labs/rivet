@@ -148,7 +148,6 @@ MSI Finish 页的 Launch 复选框在首次安装和修复/重装时生效；Riv
 | --- | ------ | -------- |
 | Windows x64 / ARM64 | `windows-latest` / `windows-11-arm` | MSI + 便携 zip + 单平台 manifest |
 | macOS arm64 | `macos-latest` | DMG + zip + manifest |
-| macOS x64 | `macos-15-intel` | DMG + zip + manifest |
 | Linux x64 / ARM64 | `ubuntu-latest` / `ubuntu-24.04-arm` | deb + rpm + AppImage + tar.gz + manifest |
 
 保持各 leg 可组合的约定：

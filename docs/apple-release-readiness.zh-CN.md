@@ -59,10 +59,10 @@ macOS 打包器不再硬编码 entitlements。Rivet 现在携带按渠道、按�
   Racket CS 并通过打包启动冒烟；Apple Silicon 上**不再需要**更宽的
   `allow-unsigned-executable-memory`。CI 每次运行都会以 hardened 重签并
   端到端演练内嵌运行时来复证。
-- **Developer ID / ad-hoc 开发，x64**：在等效的 Intel 探针完成
-  `allow-jit` 鉴定之前，继续保留
-  `com.apple.security.cs.allow-unsigned-executable-memory`；今日的
-  hardened CI 门禁按声明集合覆盖 Intel。
+- **Intel 版 macOS**：2026-12-24 起不再构建，没有 x64 策略；`raco rivet build`、`doctor` 和 `package` 在 Intel Mac 上直接拒绝。历史：此前在等效的 Intel 探针完成
+  `allow-jit` 鉴定之前一直保留
+  `com.apple.security.cs.allow-unsigned-executable-memory`，但该探针从未执行；此前的
+  hardened CI 门禁曾在 Intel 上覆盖声明的权限集合。
 - **mac-app-store / ios-app-store**：尚无鉴定过的策略。请求这些渠道会
   fail closed（`raco rivet entitlements`、打包、production verify 均拒绝），
   不会在别的旗号下静默复用 Developer ID 集合。

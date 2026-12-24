@@ -154,7 +154,6 @@ release is a per-platform matrix plus one aggregation step:
 | --- | ------ | -------- |
 | Windows x64 / ARM64 | `windows-latest` / `windows-11-arm` | MSI + portable zip + per-platform manifest |
 | macOS arm64 | `macos-latest` | DMG + zip + manifest |
-| macOS x64 | `macos-15-intel` | DMG + zip + manifest |
 | Linux x64 / ARM64 | `ubuntu-latest` / `ubuntu-24.04-arm` | deb + rpm + AppImage + tar.gz + manifest |
 
 Conventions that keep the legs composable:
