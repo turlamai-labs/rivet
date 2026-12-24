@@ -224,12 +224,22 @@ raco rivet verify --production
 
 Production mode uses application-owned signing credentials. See [production signing](production-signing.md) before configuring secrets in CI.
 
-`raco rivet new --with-updates` additionally writes `app/update.rkt` and
-`shared/update.rktd`: a fail-closed check/download client around the managed
-updater, with the config file registered as an application resource. Fill in
-the feed URL, Ed25519 public key and key id before it can check. It stops at a
-verified download on purpose; installation, restart, consent and rollback stay
-in the native host.
+`raco rivet new` generates the release kit by default: `VERSION`,
+`.github/workflows/release.yml` (three-platform build on a `v*` tag, signed
+update feed, draft GitHub release), `scripts/update-keys.sh`,
+`scripts/make-update-manifest.sh`, `tests/update-test.rkt` and an Install
+section in `README.md`. Pass `--without-updates` to drop only the in-app
+update client (`app/update.rkt`, `shared/update.rktd`). Before the first
+tag, run `scripts/update-keys.sh`, store the printed DER base64 as the
+repository secret `UPDATE_ED25519_PRIVATE_KEY_B64`, fill `feed-url` in
+`shared/update.rktd`, and add the macOS signing secrets listed in the
+workflow header. `raco rivet doctor --release` checks that the kit is
+complete and the trust root is configured.
+
+`app/update.rkt` is a fail-closed check/download client around the managed
+updater, with `shared/update.rktd` registered as an application resource. It
+stops at a verified download on purpose; installation, restart, consent and
+rollback stay in the native host.
 
 For a complete product release, configure a separate Ed25519 update key and run `raco rivet release`. It adds installer creation (MSI, DMG, or the Ed25519-signed Linux tarball), the signed channel manifest, SBOM, and third-party notices. A product that intentionally has no update channel uses `raco rivet release --without-updates`; installer signing and compliance artifacts are still produced. See [release and updates](release-and-updates.md).
 

@@ -103,9 +103,9 @@ Shipped.
 | `doctor`, `inspect`, `acceptance`, `schema`, `i18n`, `measure`, `compliance` | Shipped | `rivet-cli`, `docs/diagnostics.md`, `docs/product-acceptance.md` | — |
 | CLI version identity | Shipped | `raco rivet --version`, `rivet/tests/version.rkt` | — |
 | CLI help/README parity | Shipped (2026-11-04) | `rivet-cli/usage.rkt`, `rivet/tests/cli-help.rkt`; missing automation flags added | Per-command help and `--json` coverage remain |
-| Generated project CI workflow | Shipped (2026-11-04) | `rivet-cli/scaffold.rkt` writes `.github/workflows/native.yml`; `rivet/tests/scaffold-ci.rkt` | Release template still manual |
-| Generated project release workflow | **Missing** | Only CI is generated; signing/update secrets remain a documented operator step | Add a comment-only release template after the update scaffold exists |
-| Generated project updater wiring | **Partial** | `raco rivet new --with-updates` writes `app/update.rkt` + `shared/update.rktd` (check/download, fail-closed) | Native handoff, update UI and consent remain product work |
+| Generated project CI workflow | Shipped (2026-11-04) | `rivet-cli/scaffold.rkt` writes `.github/workflows/native.yml`; `rivet/tests/scaffold-ci.rkt` | Products add their own acceptance suites |
+| Generated project release workflow | Shipped (2026-12-24) | `raco rivet new` writes a real `release.yml` plus `VERSION`, key/manifest scripts and `tests/update-test.rkt`; `doctor --release` checks the kit | Secrets and the macOS signing credentials remain operator steps |
+| Generated project updater wiring | **Partial** | `raco rivet new` writes `app/update.rkt` + `shared/update.rktd` by default (check/download, fail-closed); `scripts/update-keys.sh` pins the trust root | Native handoff, update UI and consent remain product work |
 | Generated project tests | Shipped (2026-11-04) | `tests/smoke.rkt` plus the `starter-smoke` unit suite; scaffold test asserts both | Products still replace the scenario with real behavior |
 | CLI exit-code contract | **Partial** | Documented 0/1/2 vocabulary in both diagnostics guides | Parse vs policy failures still collapse to 1; add stable error codes |
 | Upgrade/migration guide per release | **Partial** | `docs/USING.md`, `CHANGELOG` | Migration section for public-contract changes |
@@ -267,7 +267,7 @@ They are ordered by user impact, not by repository convenience.
 Completed in this pass, with tests and both language paths where public:
 
 - generated three-platform CI, a real starter test, and a non-vacuous acceptance
-  manifest; opt-in `--with-updates` check/download scaffold;
+  manifest; default `--without-updates`-opt-out check/download scaffold, release kit and real `release.yml`;
 - redacted support bundle, bounded rotating log sink, and a crash-file reporter
   for uncaught Racket exceptions;
 - `--json` for `measure size|startup` and `generate --check`, plus a real

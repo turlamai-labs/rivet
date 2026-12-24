@@ -32,8 +32,9 @@ raco rivet dev
 That is the normal first-run path. `doctor` checks the native toolchain and prints actionable fixes when a required component is missing; `dev` builds and launches the current platform's first-party native host.
 
 Every generated app includes an `AGENTS.md`, an initial `rivet-schema.json`
-compatibility baseline, and a `rivet-acceptance.rktd` executable definition of
-done. `inspect --json` exposes a versioned machine-readable map of project
+compatibility baseline, a `rivet-acceptance.rktd` executable definition of
+done, and a complete release kit (real `release.yml`, signing scripts, updater
+test, `VERSION`). `inspect --json` exposes a versioned machine-readable map of project
 identity, backend/native UI edit points, schema and acceptance checks, target
 maturity, generated paths, and safe lifecycle commands. See [agent-native
 development](docs/agent-native.md) and [product acceptance
@@ -276,7 +277,7 @@ When `rivet-schema.json` exists at the project root, `raco rivet build` and ever
 ## CLI
 
 ```text
-raco rivet new <name> [--with-updates]  Create a Rivet application
+raco rivet new <name> [--without-updates]  Create a Rivet application with release kit
 raco rivet doctor                  Inspect Racket and native toolchains
 raco rivet doctor --json           Emit machine-readable diagnostics
 raco rivet doctor --release        Run the release gate (freshness, schema, pins)

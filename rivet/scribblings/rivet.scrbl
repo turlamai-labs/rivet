@@ -1318,7 +1318,7 @@ the single source of truth for every flag and variant; run @tt{raco rivet
 help} for the full annotated table.
 
 @verbatim{
-raco rivet new <name> [--with-updates]   create a native starter project
+raco rivet new <name> [--without-updates]   create a native starter project with release kit
 raco rivet doctor [--json] [--release]   inspect the native toolchain; the
                                          --release form runs the release gate
 raco rivet entitlements --json|--plist|--check APP

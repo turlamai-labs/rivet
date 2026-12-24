@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `raco rivet new` now generates the release kit by default instead of a comment-only `release.yml.example`: `VERSION`, a real `.github/workflows/release.yml` (signing-key preflight, three-platform build on the same Rivet pin as `native.yml`, Developer ID signing with fail-closed tag behaviour, signed update feed, draft GitHub release), `scripts/update-keys.sh`, `scripts/make-update-manifest.sh`, `tests/update-test.rkt` and a README Install section. `--with-updates` is now the default; pass `--without-updates` to drop only the in-app update client. `raco rivet update-keys --pin-config` pins the public key and key id into `shared/update.rktd`. `raco rivet doctor --release` adds the checks "release kit is complete" and "update trust root is configured".
+
 - Raise the Waybill dependency floor to 0.4.4 and delegate bounded sidecar HTTPS transfer. Preserve Rivet's HTML response rejection, progress cadence and optional digest; add scoped CA trust, strict HTTP 200 and HTTPS redirects, framing checks and private staging cleanup. Replace obsolete private HTTP tests with public TLS adapter regressions.
 
 - Raise the Waybill dependency floor to 0.4.3 for the signed-artifact response framing fix. Delegate complete selected-artifact HTTPS transfer, integrity and staged publication; preserve destination on precommit failure. Progress callbacks now run on the transport worker, optional total timeout includes connection, and HTTP 200 error bodies are checked against the signed size/digest instead of Content-Type alone. Keep unsigned sidecar response policy separate.
