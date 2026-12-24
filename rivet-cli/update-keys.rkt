@@ -42,6 +42,7 @@
       ['() options]
       [(list* "--key" value tail) (with 'key tail value)]
       [(list* "--key-id" value tail) (with 'key-id tail value)]
+      [(list* "--pin-config" value tail) (with 'pin-config tail value)]
       [(list* "--force" tail) (loop tail (hash-set options 'force? #t))]
       [(list* "--json" tail) (loop tail (hash-set options 'json? #t))]
       [(cons argument _)
@@ -129,17 +130,58 @@
          (format "~x" byte)))
    ""))
 
+;; The generated trust root (`shared/update.rktd`) pins the raw 32-byte
+;; public key and the key id as `(field . "value")` entries. Read one back
+;; so `update-keys` can default the key id from an already pinned config.
+(define (pinned-field config-path field)
+  (and config-path
+       (file-exists? config-path)
+       (let ([match (regexp-match (pregexp (format "\\(~a \\. \"([^\"]*)\"\\)" field))
+                                 (file->string config-path))])
+         (and match (pair? (cadr match)) (cadr match)))))
+
+(define (non-empty-string? value)
+  (and (string? value) (not (string=? (string-trim value) ""))))
+
+(define (pin-trust-root! config-path public-key-base64 key-id)
+  (unless (and config-path (file-exists? config-path))
+    (raise-arguments-error 'update-keys
+                           "the update config to pin does not exist"
+                           "pin-config" config-path))
+  (define text (file->string config-path))
+  (define (replace-field text field value)
+    (define pattern (pregexp (format "\\(~a \\. \"[^\"]*\"\\)" field)))
+    (unless (regexp-match? pattern text)
+      (raise-arguments-error 'update-keys
+                             "the update config has no field to pin"
+                             "field" field
+                             "pin-config" config-path))
+    (regexp-replace pattern text (format "(~a . \"~a\")" field value)))
+  (define pinned
+    (replace-field (replace-field text 'public-key-base64 public-key-base64)
+                   'key-id key-id))
+  ;; Compute first, truncate last: a config that cannot be pinned must keep
+  ;; its previous content.
+  (call-with-output-file config-path
+    #:exists 'truncate/replace
+    (lambda (out) (display pinned out)))
+  config-path)
+
 (define (run-update-keys-command arguments)
   (define options (parse-update-keys-arguments arguments))
   (define project (find-project))
+  (define pin-config
+    (and (hash-ref options 'pin-config #f)
+         (path->complete-path (string->path (hash-ref options 'pin-config)))))
   (define key-path
     (string->path (or (hash-ref options 'key #f) (default-key-path project))))
   (define key-id
     (or (hash-ref options 'key-id #f)
         (getenv default-key-id-env)
+        (pinned-field pin-config 'key-id)
         (raise-arguments-error
          'update-keys
-         "a key id is required: pass --key-id or set RIVET_UPDATE_KEY_ID"
+         "a key id is required: pass --key-id, pin one with --pin-config or set RIVET_UPDATE_KEY_ID"
          "convention" "<product>-<year>-<month>")))
   (define force? (hash-ref options 'force? #f))
   (when (and (file-exists? key-path) (not force?))
@@ -206,5 +248,9 @@
         (printf "Update module (replace the pinned key with these two literals):\n")
         (printf "  \"302a300506032b6570032100\"\n")
         (printf "  \"~a\"\n" raw-hex)))
+  (when pin-config
+    (pin-trust-root! pin-config raw-base64 key-id)
+    (unless (hash-ref options 'json? #f)
+      (printf "Pinned the public key and key id in ~a\n" pin-config)))
   (newline (current-output-port))
   key-path)

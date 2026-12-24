@@ -219,11 +219,13 @@ not cover them:
 
 ## Release gate
 
-New projects include `.github/workflows/release.yml.example`, an intentionally
-inactive, comment-only release checklist. It does not publish or sign anything.
-Implement the product-specific workflow and review the protected environment,
-credentials, exact native CI revision, artifacts and recovery policy before
-renaming it to `release.yml`. Do not treat the example as release evidence.
+New projects include a real `.github/workflows/release.yml`: a signing-key
+preflight, the same three platform builds as `native.yml` on the same Rivet pin,
+a signed update feed and a draft GitHub release. It fails closed without
+`UPDATE_ED25519_PRIVATE_KEY_B64`, and a tag release without the macOS signing
+secrets fails instead of shipping an ad-hoc build. Review the protected
+environment, credentials, artifacts and recovery policy before the first tag;
+`raco rivet doctor --release` refuses an incomplete kit or trust root.
 
 Before pushing a tag, require all native-host jobs above and the product's
 Racket tests. The protected release job can then add production packaging,

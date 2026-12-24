@@ -222,10 +222,15 @@ raco rivet verify --production
 
 生产模式使用应用发布者自己的签名凭据。在 CI 中配置证书/Apple 凭据之前，请先阅读 [生产签名](production-signing.md)。
 
-`raco rivet new --with-updates` 还会生成 `app/update.rkt` 和
-`shared/update.rktd`：一个围绕托管 updater 的失败关闭检查/下载客户端，并把配置文件注册为
-应用资源。填入 feed URL、Ed25519 公钥和 key id 后它才能检查。它有意停在“已验证下载”；
-安装、重启、同意和回滚仍由原生宿主负责。
+`raco rivet new` 默认生成发版套件：`VERSION`、`.github/workflows/release.yml`（`v*` 标签触发三平台构建、
+签名更新 feed、发布 GitHub 草稿版本）、`scripts/update-keys.sh`、`scripts/make-update-manifest.sh`、
+`tests/update-test.rkt`，以及 `README.md` 的 Install 节。传 `--without-updates` 只去掉应用内更新客户端
+（`app/update.rkt`、`shared/update.rktd`）。首次打标签前运行 `scripts/update-keys.sh`，把它打印的 DER base64
+存为仓库 secret `UPDATE_ED25519_PRIVATE_KEY_B64`，填好 `shared/update.rktd` 的 `feed-url`，并按工作流
+头部列出的名字添加 macOS 签名 secret。`raco rivet doctor --release` 会检查套件完整、信任根已配置。
+
+`app/update.rkt` 是围绕托管 updater 的失败关闭检查/下载客户端，`shared/update.rktd` 注册为
+应用资源。它有意停在“已验证下载”；安装、重启、同意和回滚仍由原生宿主负责。
 
 完整产品发布还需要单独配置 Ed25519 更新签名密钥并执行 `raco rivet release`。它会继续生成安装包（MSI、DMG 或 Ed25519 签名的 Linux tarball）、签名 channel manifest、SBOM 和第三方许可声明。明确不提供在线更新通道的产品可使用 `raco rivet release --without-updates`；安装包签名与合规产物仍会生成。详见[发布与更新](release-and-updates.md)。
 
