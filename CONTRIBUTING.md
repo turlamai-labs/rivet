@@ -28,4 +28,4 @@ Get-ChildItem -Recurse -Directory -Filter compiled | Remove-Item -Recurse -Force
 raco setup rivet
 ```
 
-See [#145](https://github.com/turlamai/rivet/issues/145) for the full symptom set.
+See [#145](https://github.com/turlamai-labs/rivet/issues/145) for the full symptom set.

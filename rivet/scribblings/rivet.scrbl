@@ -255,7 +255,7 @@ The client half of @racket[serve] for hosts that embed the backend as a child
 process over a pipe pair (a Glaze shell, a test harness, any supervisor). The
 transport owns lifecycle and framing only; argument and result meaning stays
 with the product schema through a bridge codec. Extracted from Podlens so
-every embedding product shares one implementation (turlamai/glaze#159).
+every embedding product shares one implementation (turlamai-labs/glaze#159).
 
 @defproc[(start-bridge! [start-proc (-> (values thread? input-port? output-port?))])
          void?]{
@@ -1362,6 +1362,6 @@ application or to Rivet.
 The source repository contains the full getting-started guides, architecture,
 RVT1 protocol specification, runtime limits, production signing guide, system
 services guide, and release/update threat model. See
-@url{https://github.com/turlamai/rivet} and the bilingual homepage at
+@url{https://github.com/turlamai-labs/rivet} and the bilingual homepage at
 @url{https://rivet.jrtx.site/}; the transport-neutral schema contract lives in
-@url{https://github.com/turlamai/keel}.
+@url{https://github.com/turlamai-labs/keel}.

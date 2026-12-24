@@ -126,7 +126,7 @@ a native host adapter or a supervised child process instead.
 Verify the packaged host on each supported platform rather than inferring
 correctness from REPL or unit-only behavior. See the
 [capability-sourcing guidance](agent-native.md#embedded-racket-cs-original-thread-ffi-loading-363)
-and [issue #363](https://github.com/turlamai/rivet/issues/363).
+and [issue #363](https://github.com/turlamai-labs/rivet/issues/363).
 
 ## Runtime files
 

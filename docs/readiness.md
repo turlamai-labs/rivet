@@ -15,7 +15,7 @@ Current evidence boundary (2026-11-16): `main` at
 `33de65ccb5d72f9ac38ff982aa4495467f89f213`, latest published framework
 release `v0.16.0`, and passing main CI are meaningful framework evidence, not
 proof of every native installation, first-launch or product recovery journey.
-Framework first-install qualification remains open in [#405](https://github.com/turlamai/rivet/issues/405).
+Framework first-install qualification remains open in [#405](https://github.com/turlamai-labs/rivet/issues/405).
 
 ## How to read the states
 
@@ -115,7 +115,7 @@ Shipped.
 
 Public user journeys must exist in both languages; protocol and architecture
 keep one normative English definition. See the central
-[documentation language policy](https://github.com/turlamai/turlamai.github.io/blob/master/docs/DOCUMENTATION-LANGUAGES.md).
+[documentation language policy](https://github.com/turlamai-labs/turlamai.github.io/blob/master/docs/DOCUMENTATION-LANGUAGES.md).
 
 | Journey | English | Chinese | Remaining |
 | --- | --- | --- | --- |

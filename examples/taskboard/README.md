@@ -152,7 +152,7 @@ macOS accessibility driver. As on Windows, the Racket backend saves the
 snapshot before reporting success. Packaged app close/relaunch and error-path
 acceptance, real keyboard/IME/focus and human visual review remain #347 gates.
 
-**Issue [#347](https://github.com/turlamai/rivet/issues/347) remains
+**Issue [#347](https://github.com/turlamai-labs/rivet/issues/347) remains
 open.** Windows close-while-dirty, real keyboard/IME
 and focus traces, scaling/accessibility and human visual review also require
 evidence. A successful Racket storage test is not a production UX certificate.
