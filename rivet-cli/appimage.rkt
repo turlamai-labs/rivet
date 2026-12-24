@@ -19,6 +19,7 @@
          "artifact-file.rkt"
          racket/system
          "../rivet/distribution/crypto.rkt"
+         "cli.rkt"
          "linux-native-package.rkt"
          "project.rkt")
 
@@ -189,7 +190,20 @@
   (unless (eq? (system-type 'os) 'windows)
     (file-or-directory-permissions path #o755)))
 
-(define (write-appimage-apprun! appdir #:binary-name [binary-name "RivetHost"])
+(define (write-appimage-apprun! appdir
+                               #:binary-name [binary-name "RivetHost"]
+                               #:cli-path [cli-path #f])
+  ;; The package directory is copied under usr/bin/, so the shipped CLI (if
+  ;; any) sits at usr/bin/<cli-path>; `Foo.AppImage --cli ...` runs it with
+  ;; the same bundled library stack as the app.
+  (define cli-exec
+    (if cli-path
+        (string-append
+         "if [ \"$1\" = \"--cli\" ] && [ -x \"${HERE}/usr/bin/" cli-path "\" ]; then\n"
+         "  shift\n"
+         "  exec \"${HERE}/usr/bin/" cli-path "\" \"$@\"\n"
+         "fi\n")
+        ""))
   (call-with-output-file (build-path appdir "AppRun")
     #:exists 'truncate/replace
     (lambda (out)
@@ -206,6 +220,7 @@
         "  export GDK_PIXBUF_MODULEDIR=\"$LOADERS\"\n"
         "fi\n"
         "export XDG_DATA_DIRS=\"${HERE}/usr/share${XDG_DATA_DIRS:+:${XDG_DATA_DIRS}}\"\n"
+        cli-exec
         (format "exec \"${HERE}/usr/bin/~a\" \"$@\"\n" binary-name))
        out)))
   (mark-executable! (build-path appdir "AppRun")))
@@ -213,6 +228,10 @@
 (define (stage-appdir! project package)
   (define name (project-name project))
   (define binary-name (project-linux-binary-name project))
+  ;; The payload copy below carries <name>-cli/ with it; the launcher path is
+  ;; fixed by the Linux package layout (rivet/cli place-cli!).
+  (define cli-path
+    (and (project-cli project) (packaged-cli-relative-path project)))
   (define appdir
     (project-path project ".rivet" "installer"
                   (string-append name ".AppDir")))
@@ -238,7 +257,11 @@
             " `linux-icon` (a project-relative .png) in rivet.rktd")))
   (copy-file (project-path project (project-linux-icon project))
              (build-path appdir (string-append name ".png")) #t)
-  (write-appimage-apprun! appdir #:binary-name binary-name)
+  (when cli-path
+    (mark-cli-executable! project (build-path appdir "usr" "bin")))
+  (write-appimage-apprun! appdir
+                          #:binary-name binary-name
+                          #:cli-path cli-path)
   appdir)
 
 ;; Fetches a checksum-verified appimagetool into .rivet/bin. The digests

@@ -10,6 +10,7 @@
          racket/path
          racket/string
          racket/system
+         "cli.rkt"
          "linux-native-package.rkt"
          "project.rkt")
 
@@ -76,6 +77,13 @@
   (stage-native-icon!
    project
    (build-path root (installed-share-root) "pixmaps" (string-append name ".png")))
+  ;; The agent CLI payload travels with the package directory copy above; a
+  ;; /usr/bin wrapper puts it on PATH like the desktop entry does for the app.
+  (when (project-cli project)
+    (mark-cli-executable! project payload-dir)
+    (write-cli-wrapper! project
+                         (build-path root "usr" "bin" (cli-executable-name project))
+                         (string-append "/opt/" name)))
   (make-directory* (build-path root "DEBIAN"))
   (write-deb-control! project (build-path root "DEBIAN" "control")
                       (installed-size-kib root))

@@ -32,6 +32,7 @@
          project-macos-icon
          project-macos-localizations
          project-linux-icon
+         project-cli
          project-dmg-background
          project-macos-resource-files
          project-windows-license
@@ -273,6 +274,12 @@
                    (= (length v) (length (remove-duplicates v)))))
             "unique project-relative file paths copied to the macOS bundle's Contents/Resources root")
 
+  ;; The agent CLI entry. One declaration covers `package`, `release`, the
+  ;; installers, and verification; see rivet/cli.
+  (optional 'cli
+            safe-project-relative-path-string?
+            "project-relative path to the CLI entry module, shipped inside the package as <name>-cli")
+
   (optional 'linux-icon
             (lambda (v) (path-string-has-extension? v ".png"))
             "project-relative .png path")
@@ -475,6 +482,13 @@
 
 (define (project-linux-icon project)
   (project-ref project 'linux-icon (lambda () #f)))
+
+;; Absolute path of the declared agent CLI entry, or #f when the project
+;; ships no CLI. Existence is checked at packaging time, where the error
+;; names the packaging step.
+(define (project-cli project)
+  (define declared (project-ref project 'cli (lambda () #f)))
+  (and declared (project-path project declared)))
 
 (define (project-linux-formats project)
   (project-ref project 'linux-formats (lambda () '("deb" "rpm" "appimage"))))

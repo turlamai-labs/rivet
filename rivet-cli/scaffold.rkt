@@ -90,6 +90,7 @@ ACCEPTANCE
     "Once the app runs, `raco rivet acceptance --json` is the done-check: the schema contract, your unit suite and a full native rebuild, so it takes a few minutes. Run it after a change and before shipping; it is the first step of \"Ship a build\" below.\n\n"
     "## Edit the app\n\n"
     "- Shared Racket logic: `app/backend.rkt`\n"
+    "- Agent CLI shipped beside the app as `<name>-cli`: `app/cli.rkt` (declared by `cli` in rivet.rktd)\n"
     "- Windows UI: `windows/MainWindow.xaml` and `windows/MainWindow.xaml.cpp`\n"
     "- macOS UI: `macos-host/Sources/RivetHost/ContentView.swift` and `RivetHostApp.swift`\n"
     "- iOS UI: `ios-host/Sources/RivetHost/ContentView.swift` and `RivetHostApp.swift` (build with `raco rivet build --ios`; see docs/mobile-hosts.md)\n"
@@ -117,6 +118,50 @@ ACCEPTANCE
     "Native-host CI: https://github.com/turlamai/rivet/blob/main/docs/ci.md\n"
     "Rivet website: https://rivet.jrtx.site\n")
    name))
+
+;; The scaffolded agent CLI. Rivet ships it beside the app as <name>-cli
+;; (the `cli` key in rivet.rktd); keep answers as JSON on stdout.
+(define starter-cli-module
+  #<<RKT
+#lang racket/base
+
+;; Agent CLI for this app. It ships beside the desktop app as <name>-cli and
+;; runs without the app: call the same operations app/backend.rkt exposes
+;; to the native host instead of duplicating logic here. Every answer is
+;; JSON on stdout; errors go to stderr with a non-zero exit code, and
+;; `--help` must exit 0 because packaging runs it as a check.
+
+(require json
+         racket/cmdline
+         racket/match)
+
+(define operations
+  (list (hasheq 'name "help" 'summary "Print this operation list")))
+
+(define (emit value)
+  (write-json value)
+  (newline))
+
+(define (print-help)
+  (emit (hasheq 'name "rivet-app" 'operations operations)))
+
+;; `--help` is answered as JSON, like every other operation.
+(define (main argv)
+  (if (member (and (vector? argv) (> (vector-length argv) 0) (vector-ref argv 0))
+              '("--help" "-h"))
+      (print-help)
+      (command-line
+       #:argv argv
+       #:args (operation . _)
+       (match operation
+         ["help" (print-help)]
+         [_ (eprintf "unknown operation: ~a\n" operation)
+            (exit 2)]))))
+
+(module+ main
+  (main (current-command-line-arguments)))
+RKT
+)
 
 (define starter-agents
   #<<AGENTS
@@ -585,7 +630,7 @@ UPDATE-MODULE
   (write-text
    (build-path root "rivet.rktd")
    (format
-    "#hasheq((name . ~s) (display-name . ~s) (publisher . ~s) (version . ~s) (build . ~s) (identifier . ~s) (release-channel . stable) (url-schemes . ()) (file-associations . ()) (resources . ~s) (device-rpcs . ()) (macos-min-version . ~s) (windows-min-version . ~s) (backend . \"app/backend.rkt\") (module . \"backend\") (entry . \"start\") (protocol . 1))\n"
+    "#hasheq((name . ~s) (display-name . ~s) (publisher . ~s) (version . ~s) (build . ~s) (identifier . ~s) (release-channel . stable) (url-schemes . ()) (file-associations . ()) (resources . ~s) (device-rpcs . ()) (macos-min-version . ~s) (windows-min-version . ~s) (cli . \"app/cli.rkt\") (backend . \"app/backend.rkt\") (module . \"backend\") (entry . \"start\") (protocol . 1))\n"
     name
     name
     name
@@ -601,6 +646,7 @@ UPDATE-MODULE
   (write-text (build-path root ".github" "workflows" "release.yml.example")
               starter-release-checklist)
   (write-text (build-path root "app" "backend.rkt") backend-template)
+  (write-text (build-path root "app" "cli.rkt") starter-cli-module)
   (write-text (build-path root "tests" "smoke.rkt")
               starter-smoke-test)
   (when with-updates?
