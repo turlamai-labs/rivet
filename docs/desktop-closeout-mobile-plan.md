@@ -29,7 +29,7 @@ The checks, product inventory, and blockers in this section describe the
 product is still green. At that point, Rivet `v0.11.0` was the current release
 and `main` was clean at its release commit. As checked on 2026-11-03, the
 latest published Rivet release is
-[`v0.13.0`](https://github.com/turlamai/rivet/releases/tag/v0.13.0)
+[`v0.13.0`](https://github.com/turlamai-labs/rivet/releases/tag/v0.13.0)
 (published 2026-10-23). New release or acceptance claims require evidence from
 the corresponding current artifacts and workflow runs.
 - The full Racket/CLI suite passes; all six portable C++ runtime tests pass;
@@ -37,13 +37,13 @@ the corresponding current artifacts and workflow runs.
   as CI does.
 - At the decision point, Rivet CI, protocol fuzzing, desktop architecture
   jobs, native UI end-to-end jobs, and the `v0.11.0` release were green.
-- The closed [0.7 production milestone](https://github.com/turlamai/rivet/milestone/1)
+- The closed [0.7 production milestone](https://github.com/turlamai-labs/rivet/milestone/1)
   records real Linux lifecycle evidence, first-party update installation,
   native UI end-to-end gates, and characterization-protected refactoring in
-  issues [#182](https://github.com/turlamai/rivet/issues/182),
-  [#183](https://github.com/turlamai/rivet/issues/183),
-  [#184](https://github.com/turlamai/rivet/issues/184), and
-  [#185](https://github.com/turlamai/rivet/issues/185).
+  issues [#182](https://github.com/turlamai-labs/rivet/issues/182),
+  [#183](https://github.com/turlamai-labs/rivet/issues/183),
+  [#184](https://github.com/turlamai-labs/rivet/issues/184), and
+  [#185](https://github.com/turlamai-labs/rivet/issues/185).
 - Fifteen top-level product repositories and one nested studio project consumed
   Rivet at this review point. Their then-latest product CI runs were green.
 - The latest PodLens release run is not green: the macOS x64 release build on
@@ -340,9 +340,9 @@ Starting main SHA was `9a951de7cc5233c3904796c51f576e969b47f142`.
 
 **Owner priority override, 2026-11-03:** unify all active product online-update
 mechanisms on Rivet before first-install, commercial or unrelated feature work.
-[Portfolio tracking](https://github.com/turlamai/turlamai.github.io/issues/14)
+[Portfolio tracking](https://github.com/turlamai-labs/turlamai.github.io/issues/14)
 owns the product/platform/install-shape migration matrix;
-[Rivet #397](https://github.com/turlamai/rivet/issues/397) owns shared capability
+[Rivet #397](https://github.com/turlamai-labs/rivet/issues/397) owns shared capability
 gaps. Product consent, publisher/channel policy, data migrations and readiness
 remain product callbacks; shared download/staging/transaction/handoff/recovery
 mechanisms converge here. Package-manager/store/plugin-host ownership is an
@@ -501,11 +501,11 @@ app, signing, or physical-device acceptance is implied.
 ### M4 — standalone mobile hosts
 
 **Evidence correction (2026-11-16):** the unmerged
-[`feat/mobile-hosts`](https://github.com/turlamai/rivet/tree/feat/mobile-hosts)
+[`feat/mobile-hosts`](https://github.com/turlamai-labs/rivet/tree/feat/mobile-hosts)
 branch (tip `3f0cb5505`) has an iOS pb toolchain, generated SwiftUI/XCTest
 scaffold and simulator app build/install/launch evidence. **It does not yet
 have a passing embedded-Racket simulator RPC/lifecycle test.** The newest
-[#357 investigation](https://github.com/turlamai/rivet/issues/357#issuecomment-6786294872)
+[#357 investigation](https://github.com/turlamai-labs/rivet/issues/357#issuecomment-6786294872)
 samples the pb VM boot hanging at `S_ffi_closure` in the libffi closure
 allocation path. Earlier guesses of a process kill or a complete simulator
 round trip were superseded by that stack. The branch's

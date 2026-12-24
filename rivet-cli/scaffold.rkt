@@ -112,9 +112,9 @@ ACCEPTANCE
     "raco rivet package\n"
     "raco rivet verify\n"
     "```\n\n"
-    "Full tutorial: https://github.com/turlamai/rivet/blob/main/docs/getting-started.md\n"
-    "中文教程: https://github.com/turlamai/rivet/blob/main/docs/getting-started.zh-CN.md\n"
-    "Native-host CI: https://github.com/turlamai/rivet/blob/main/docs/ci.md\n"
+    "Full tutorial: https://github.com/turlamai-labs/rivet/blob/main/docs/getting-started.md\n"
+    "中文教程: https://github.com/turlamai-labs/rivet/blob/main/docs/getting-started.zh-CN.md\n"
+    "Native-host CI: https://github.com/turlamai-labs/rivet/blob/main/docs/ci.md\n"
     "Rivet website: https://rivet.jrtx.site\n")
    name))
 
@@ -181,8 +181,8 @@ is not UX acceptance; if a native leg or visual review is missing, say so
 rather than reporting it as passed.
 
 Rivet's interaction contract and platform driver guidance:
-https://github.com/turlamai/rivet/blob/main/docs/agent-native.md#author-the-product-interaction-contract
-https://github.com/turlamai/rivet/blob/main/docs/native-ui-testing.md
+https://github.com/turlamai-labs/rivet/blob/main/docs/agent-native.md#author-the-product-interaction-contract
+https://github.com/turlamai-labs/rivet/blob/main/docs/native-ui-testing.md
 
 ## Capability sourcing
 
@@ -287,7 +287,7 @@ raco rivet verify
 Pull-request CI must run `raco rivet build` for the Windows, macOS, and Linux
 hosts on the same runner image classes used for release. A release job must not
 be the first place native source is compiled. Follow Rivet's native-host CI
-guide: https://github.com/turlamai/rivet/blob/main/docs/ci.md
+guide: https://github.com/turlamai-labs/rivet/blob/main/docs/ci.md
 
 After changing RPC, Event, State, Record, or Enum declarations, run the
 compatibility gate and rebuild before editing code that consumes generated native APIs.
@@ -332,7 +332,7 @@ jobs:
           distribution: full
           variant: CS
           version: '~a'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -357,7 +357,7 @@ jobs:
           distribution: full
           variant: CS
           version: '~a'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -373,13 +373,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up embeddable Racket CS
-        uses: turlamai/rivet/.github/actions/setup-embed-racket@~a
+        uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@~a
       - name: Install GTK4 development files
         run: |
           sudo apt-get update
           sudo apt-get install --yes libgtk-4-dev
       - name: Install the matching Rivet package
-        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#~a'
+        run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -411,8 +411,8 @@ YAML
 # 7. Exercise clean install, upgrade, recovery and uninstall on each target.
 # 8. Publish only verified artifacts; retain the previous recovery release.
 #
-# See https://github.com/turlamai/rivet/blob/main/docs/release-and-updates.md
-# and https://github.com/turlamai/rivet/blob/main/docs/production-signing.md
+# See https://github.com/turlamai-labs/rivet/blob/main/docs/release-and-updates.md
+# and https://github.com/turlamai-labs/rivet/blob/main/docs/production-signing.md
 RELEASE-CHECKLIST
   )
 
@@ -564,7 +564,7 @@ UPDATE-MODULE
    "The generated module stops at a verified download. Installation, restart,\n"
    "consent and rollback stay in each native host: use MsiHandoff on Windows,\n"
    "AppImageHandoff on Linux, and RivetUpdate on macOS. See\n"
-   "https://github.com/turlamai/rivet/blob/main/docs/release-and-updates.md.\n"))
+   "https://github.com/turlamai-labs/rivet/blob/main/docs/release-and-updates.md.\n"))
 
 (define (create-project! name [parent (current-directory)]
                             #:with-updates? [with-updates? #f])

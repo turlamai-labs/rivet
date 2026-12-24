@@ -51,7 +51,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
   top-level forms, five files without a final newline) were fixed with
   whitespace-only edits.
 
-- In-process backend bridge `rivet/bridge` (turlamai/glaze#159): the RVT1
+- In-process backend bridge `rivet/bridge` (turlamai-labs/glaze#159): the RVT1
   client half of `serve` over a pipe pair (`start-bridge!`, `stop-bridge!`,
   `bridge-call`, `bridge-alive?`, `set-bridge-event-handler!`) plus a
   schema-driven app-value codec (`make-bridge-codec` and accessors) extracted

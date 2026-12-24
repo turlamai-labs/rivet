@@ -70,7 +70,7 @@ Then rerun `raco rivet doctor`.
 executable. Point `RIVET_RACKET_LIBRARY` and `RIVET_RACKET_BOOT_DIR` at a
 runtime built for embedding, or use the same setup action the generated CI
 workflow uses
-(`turlamai/rivet/.github/actions/setup-embed-racket`). The exact contract is in
+(`turlamai-labs/rivet/.github/actions/setup-embed-racket`). The exact contract is in
 [embedding](embedding.md) and [continuous integration](ci.md).
 
 **Generated client files differ from the tree**

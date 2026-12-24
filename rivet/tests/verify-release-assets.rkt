@@ -28,7 +28,7 @@
 (define pub-path (build-path root "pub.der"))
 (call-with-output-file pub-path
   (lambda (out) (write-bytes (ed25519-private-key->spki key) out)))
-(define base "https://github.com/turlamai/example/releases/download/v1.2.3")
+(define base "https://github.com/turlamai-labs/example/releases/download/v1.2.3")
 (define entry
   (update-artifact 'linux 'x64
                    (string-append base "/example-1.2.3-linux-x64.tar.gz")
@@ -60,7 +60,7 @@
            (lambda () (check! "https://github.com/other/example/releases/download/v1.2.3")))
 (check-exn #rx"immutable release tag"
            (lambda ()
-             (check! "https://github.com/turlamai/example/releases/latest/download")))
+             (check! "https://github.com/turlamai-labs/example/releases/latest/download")))
 ;; Correctly signed v1.2.4 metadata must never be published underneath a
 ;; v1.2.3 release tag, even when its physical file and signature are valid.
 (sign! (struct-copy update-manifest signed [version "1.2.4"]))
@@ -69,7 +69,7 @@
 (sign! signed)
 (check-exn #rx"release tag does not match signed manifest version"
            (lambda ()
-             (check! "https://github.com/turlamai/example/releases/download/v9.9.9")))
+             (check! "https://github.com/turlamai-labs/example/releases/download/v9.9.9")))
 ;; Never authenticate a manifest that claims an installer kind incompatible
 ;; with the physical package's filename, even when its digest is correct.
 (sign! (struct-copy update-manifest signed
