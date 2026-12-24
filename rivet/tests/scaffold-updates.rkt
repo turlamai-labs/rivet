@@ -80,6 +80,9 @@
                              "gh release create"
                              "tags: ['v*']"))])
       (check-true (string-contains? release needle) needle))
+    ;; Composite actions must resolve to the repository that ships them.
+    (check-true (string-contains? release "uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@"))
+    (check-false (regexp-match? #px"uses: turlamai/rivet/" release))
     (define keys-script (file->string (build-path project "scripts" "update-keys.sh")))
     (check-true (string-contains? keys-script "--pin-config"))
     (check-false (regexp-match? #px"cat\\s+\"?\\$KEY_PATH" keys-script))
