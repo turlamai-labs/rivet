@@ -63,10 +63,10 @@ declared key set:
   `allow-unsigned-executable-memory` is **not** required on Apple Silicon.
   CI re-proves this on every run by re-signing hardened and exercising the
   embedded runtime end to end.
-- **Developer ID / ad-hoc development, x64**: keeps
-  `com.apple.security.cs.allow-unsigned-executable-memory` until an
-  equivalent Intel probe qualifies `allow-jit`; the hardened CI gate covers
-  the declared set on Intel today.
+- **Intel macOS**: not built anymore (2026-12-24). There is no x64 policy; `raco rivet build`, `doctor` and `package` refuse an Intel Mac. History: it used to keep
+  `com.apple.security.cs.allow-unsigned-executable-memory` pending an
+  Intel probe for `allow-jit`, which never ran.
+
 - **mac-app-store / ios-app-store**: no qualified policy exists. Requesting
   them fails closed (`raco rivet entitlements`, packaging, and production
   verify all refuse) instead of silently reusing the Developer ID set under

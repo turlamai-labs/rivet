@@ -126,7 +126,7 @@ exercised by `rivet/tests/protocol-golden.txt` across Racket, C++, Swift, and Ko
 - `platform/android/`: Kotlin protocol and coroutine runtime foundation
 - `rivet/tests/`: Racket behavior and CLI regression tests
 - `.github/workflows/`: clean-platform and embedded-runtime gates, plus the
-  desktop-architecture matrix (Windows ARM64, macOS Intel, Linux ARM64)
+  desktop-architecture matrix (Windows ARM64, Linux ARM64; macOS is Apple silicon only)
 
 ## Required validation
 

@@ -9,9 +9,9 @@
 ;; a broader Hardened Runtime exception than the embedded Racket CS runtime
 ;; has been shown to need: on Apple Silicon a hardened, signed bundle runs
 ;; the full embedded runtime with only `com.apple.security.cs.allow-jit`
-;; (qualified 2026-11-02, see docs/apple-release-readiness.md). Intel x64
-;; keeps the broader exception until an equivalent dual-architecture probe
-;; qualifies it.
+;; (qualified 2026-11-02, see docs/apple-release-readiness.md). Intel macOS
+;; is no longer built or released (owner decision of 2026-12-24), so the
+;; policy has no Intel entry and an Intel host fails closed.
 ;;
 ;; Channels are deliberately separate: `mac-app-store` has no qualified
 ;; policy yet, so requesting it fails closed instead of silently reusing the
@@ -55,8 +55,7 @@
   ;; arch symbol -> list of entitlement keys, for every qualified channel.
   ;; Keep lists sorted; the comparator is an exact set match.
   (hash 'developer-id
-        (hash 'aarch64 '("com.apple.security.cs.allow-jit")
-              'x86_64 '("com.apple.security.cs.allow-unsigned-executable-memory"))))
+        (hash 'aarch64 '("com.apple.security.cs.allow-jit"))))
 
 (define (entitlement-channel)
   (define raw (getenv "RIVET_MACOS_CHANNEL"))
@@ -71,13 +70,15 @@
                             "value" raw
                             "known" "developer-id, mac-app-store, ios-app-store")]))
 
+(define (unsupported-arch-error who arch)
+  (raise-arguments-error who
+                        "unsupported macOS architecture; Rivet packages Apple silicon Macs only"
+                        "arch" (format "~a" arch)))
+
 (define (entitlement-arch)
   (case (system-type 'arch)
     [(aarch64) 'aarch64]
-    [(x86_64) 'x86_64]
-    [else (raise-arguments-error 'entitlement-arch
-                                 "unsupported macOS architecture"
-                                 "arch" (format "~a" (system-type 'arch)))]))
+    [else (unsupported-arch-error 'entitlement-arch (system-type 'arch))]))
 
 (define (entitlement-keys-for channel arch)
   (unless (member channel qualified-channels)
@@ -87,7 +88,9 @@
                            "qualified" (string-join (map ~a qualified-channels) ", ")
                            "unqualified" (string-join (map ~a unqualified-channels) ", ")
                            "remedy" "qualify the channel per docs/apple-release-readiness.md before packaging it"))
-  (hash-ref (hash-ref policy channel) arch))
+  (hash-ref (hash-ref policy channel)
+            arch
+            (lambda () (unsupported-arch-error 'entitlement-keys-for arch))))
 
 (define (entitlement-manifest #:channel [channel (entitlement-channel)]
                               #:arch [arch (entitlement-arch)])
@@ -184,7 +187,7 @@
 (define (name v) (if (symbol? v) (symbol->string v) (format "~a" v)))
 
 (define (arch-name arch)
-  (case arch [(aarch64) "arm64"] [(x86_64) "x64"] [else (format "~a" arch)]))
+  (case arch [(aarch64) "arm64"] [else (format "~a" arch)]))
 
 ;; CLI entry for `raco rivet entitlements ...`:
 ;;   --json                 machine-readable channel manifest

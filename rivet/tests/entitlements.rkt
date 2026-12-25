@@ -9,17 +9,17 @@
          "../../rivet-cli/entitlements.rkt")
 
 ;; Apple Silicon is qualified for the narrow JIT exception (2026-11-02,
-;; docs/apple-release-readiness.md); Intel keeps the broader exception until
-;; a dual-architecture probe qualifies it.
+;; docs/apple-release-readiness.md). Intel macOS is not built anymore
+;; (2026-12-24), so it has no policy and fails closed.
 (check-equal? (entitlement-keys-for 'developer-id 'aarch64)
               '("com.apple.security.cs.allow-jit"))
-(check-equal? (entitlement-keys-for 'developer-id 'x86_64)
-              '("com.apple.security.cs.allow-unsigned-executable-memory"))
+(check-exn exn:fail? (lambda () (entitlement-keys-for 'developer-id 'x86_64)))
+(check-exn exn:fail? (lambda () (entitlements-plist 'developer-id 'x86_64)))
 
 ;; Unqualified channels must fail closed instead of reusing the Developer ID
 ;; policy under another flag.
 (check-exn exn:fail? (lambda () (entitlement-keys-for 'mac-app-store 'aarch64)))
-(check-exn exn:fail? (lambda () (entitlement-keys-for 'ios-app-store 'x86_64)))
+(check-exn exn:fail? (lambda () (entitlement-keys-for 'ios-app-store 'aarch64)))
 
 ;; Unknown channel names fail closed too.
 (check-exn exn:fail?

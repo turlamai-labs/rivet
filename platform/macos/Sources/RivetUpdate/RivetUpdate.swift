@@ -116,15 +116,13 @@ public struct RivetUpdateManifest: Decodable, Sendable, Equatable {
     public let artifacts: [Artifact]
 
     /// The release feed carries one artifact per platform × architecture;
-    /// each built host targets exactly one architecture, so the match is
-    /// compile-time ("x64" on Intel builds, "arm64" on Apple silicon).
+    /// each built host targets exactly one architecture, which on macOS is
+    /// always Apple silicon ("arm64"); Intel macOS builds were dropped.
     public static let hostArchitecture: String = {
-        #if arch(x86_64)
-        return "x64"
-        #elseif arch(arm64)
+        #if arch(arm64)
         return "arm64"
         #else
-        #error("unsupported macOS architecture")
+        #error("unsupported macOS architecture; Rivet builds for Apple silicon only")
         #endif
     }()
 

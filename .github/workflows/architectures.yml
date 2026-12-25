@@ -1,8 +1,9 @@
 name: Desktop Architectures
 
 # Clean-runner build/package/verify evidence for every advertised desktop
+# Clean-runner build/package/verify evidence for every advertised desktop
 # architecture beyond the primary x64/Apple-Silicon entries in ci.yml:
-# Windows ARM64 and Linux AArch64 (macOS is Apple Silicon only).
+# Windows ARM64 and Linux AArch64. macOS is Apple silicon only.
 on:
   pull_request:
   workflow_dispatch:

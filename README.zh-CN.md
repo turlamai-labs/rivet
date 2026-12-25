@@ -376,14 +376,14 @@ swift test --package-path platform/macos -Xcc "-I${racket_include}"
 platform/android/gradlew -p platform/android test
 ```
 
-CI 会验证 Racket、C++、Swift 与 Kotlin 协议实现，在三个桌面平台执行真实 embedded Racket round-trip，通过无头原生 Wayland compositor 启动打包后的 GTK4 宿主，为 iOS/watchOS 交叉编译可移植 Swift 层，编译生成的 Kotlin 客户端，并对新生成的桌面应用运行 build、package、verify smoke；Windows ARM64、macOS Intel 与 Linux ARM64 由独立的干净 runner 架构矩阵覆盖。
+CI 会验证 Racket、C++、Swift 与 Kotlin 协议实现，在三个桌面平台执行真实 embedded Racket round-trip，通过无头原生 Wayland compositor 启动打包后的 GTK4 宿主，为 iOS/watchOS 交叉编译可移植 Swift 层，编译生成的 Kotlin 客户端，并对新生成的桌面应用运行 build、package、verify smoke；Windows ARM64 与 Linux ARM64 由独立的干净 runner 架构矩阵覆盖；macOS 仅支持 Apple 芯片。
 
 ## 诚实的局限
 
 - **Linux 桌面资格验证有明确边界** —— 发布矩阵会在仍受维护的发行版上验证原生 Wayland、包管理器生命周期、AppImage 启动与系统适配器行为；GPU、Portal、缩放、输入、GNOME、KDE 等产品特定行为仍应由各应用自己的发布证据覆盖。X11/XWayland 是尽力兼容路径，不是发布门禁。
 - **Apple 移动端仍是基础阶段** —— 可移植 Swift 与类型安全 WatchConnectivity 层已经存在，但 iOS/iPadOS/watchOS 项目生成、runtime 打包、签名和商店交付还未完成。
 - **Android 仍处于基础阶段** —— Kotlin RVT1 codec、协程 runtime 客户端、类型化客户端生成与固定版本的 Gradle 构建已经过测试，但 Jetpack Compose、JNI、portable Racket CS 打包、签名和设备交付尚未完成。
-- **架构证据覆盖构建/打包/验证，尚不覆盖生产发布** —— 干净 runner 门禁覆盖 Windows x64/ARM64、macOS Apple Silicon/Intel 与 Linux x64/ARM64，但生产发布产物仍由标签驱动的发布流程按应用生成。
+- **架构证据覆盖构建/打包/验证，尚不覆盖生产发布** —— 干净 runner 门禁覆盖 Windows x64/ARM64、macOS Apple 芯片与 Linux x64/ARM64，但生产发布产物仍由标签驱动的发布流程按应用生成。
 - **没有统一声明式跨平台 UI DSL** —— UI 代码仍然直接写 SwiftUI/AppKit 或 WinUI 3/C++/WinRT。
 - **正式发布凭据仍属于应用自身** —— Rivet 已自动化 Authenticode、Developer ID、notarization 流程，但证书、PFX 密码、Apple notary profile 会由应用/CI 环境注入，不由 Rivet 保存。
 - **Public API 仍处于 pre-1.0** —— 协议有版本控制，但高层 API 仍可能继续调整。
