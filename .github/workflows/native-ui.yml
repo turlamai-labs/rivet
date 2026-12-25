@@ -133,7 +133,7 @@ jobs:
           fi
           for scope in installation user; do
             for pkg in rivet; do
-              raco pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
+              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
             done
           done
       - name: Install Rivet
