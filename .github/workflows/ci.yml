@@ -168,7 +168,10 @@ jobs:
             name: macOS
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da3b2a10c181273ba90b1 # v7.0.1
+      - name: Add the preinstalled CMake on the shared macOS runner
+        if: runner.os == 'macOS'
+        uses: turlamai-labs/infra-check/.github/actions/vmpal-racket@main
       - name: Configure
         run: cmake -S runtime -B build/native -DRIVET_BUILD_TESTS=ON
       - name: Build
