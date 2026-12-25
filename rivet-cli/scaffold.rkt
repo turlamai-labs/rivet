@@ -356,7 +356,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: Bogdanp/setup-racket@v1.15
         with:
-          architecture: x64
+          architecture: arm64
           distribution: full
           variant: CS
           version: '~a'
@@ -708,7 +708,6 @@ raco rivet check-release-version "$TAG"
 
 ARGS=()
 for artifact in macos:arm64:zip:macos-arm64.zip \
-                macos:x64:zip:macos-x64.zip \
                 windows:x64:zip:windows-x64.zip \
                 linux:x64:targz:linux-x64.tar.gz; do
   IFS=: read -r platform arch installer file <<< "$artifact"
@@ -800,7 +799,7 @@ jobs:
           mkdir -p "$STUBS"
           printf '%s' "$UPDATE_ED25519_PRIVATE_KEY_B64" | base64 --decode > "$KEY"
           VERSION="${GITHUB_REF_NAME#v}"
-          for artifact in macos-arm64.zip macos-x64.zip windows-x64.zip linux-x64.tar.gz; do
+          for artifact in macos-arm64.zip windows-x64.zip linux-x64.tar.gz; do
             printf '~a signing preflight stub\n' > "$STUBS/~a-$VERSION-$artifact"
           done
           # make-update-manifest.sh refuses a key that does not pair with the
@@ -810,14 +809,8 @@ jobs:
 
   macos:
     needs: [preflight]
-    name: macOS (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: arm64, runner: macos-latest, racket-arch: arm64 }
-          - { arch: x64, runner: macos-15, racket-arch: x64 }
+    name: macOS (Apple silicon)
+    runs-on: macos-latest
     env:
       MACOS_SIGNING_CONFIGURED: ${{ secrets.DEVELOPER_ID_P12_B64 != '' && secrets.ASC_KEY_P8_B64 != '' }}
       IS_TAG_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -825,7 +818,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: Bogdanp/setup-racket@v1.15
         with:
-          architecture: ${{ matrix.racket-arch }}
+          architecture: arm64
           distribution: full
           variant: CS
           version: '~a'
@@ -892,7 +885,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: macos-${{ matrix.arch }}
+          name: macos-arm64
           path: dist/~a-*
 
   windows:

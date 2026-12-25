@@ -52,6 +52,13 @@
                              "secrets.UPDATE_ED25519_PRIVATE_KEY_B64"
                              "raco rivet release"))])
       (check-true (string-contains? release-text needle) needle))
+    ;; Rivet builds on macOS with the arm64 Racket only; an x64 Racket is
+    ;; refused by `raco rivet build` even on an Apple silicon Mac. The first
+    ;; architecture after the macOS job header belongs to that job.
+    (check-regexp-match #px"(?s:  macos:\r?\n.*?architecture: arm64\r?\n)" text)
+    ;; The family ships no Intel macOS build.
+    (check-false (string-contains? release-text "macos-x64"))
+    (check-false (string-contains? release-text "racket-arch"))
     (define readme (file->string (build-path project "README.md")))
     (check-true (string-contains? readme ".github/workflows/native.yml"))
     (check-true (string-contains? readme "linux-icon"))

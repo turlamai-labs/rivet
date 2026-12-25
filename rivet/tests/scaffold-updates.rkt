@@ -83,6 +83,9 @@
     ;; Composite actions must resolve to the repository that ships them.
     (check-true (string-contains? release "uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@"))
     (check-false (regexp-match? #px"uses: turlamai/rivet/" release))
+    ;; The family ships no Intel macOS build.
+    (check-false (string-contains? release "macos-x64"))
+    (check-false (string-contains? release "macos:x64"))
     (define keys-script (file->string (build-path project "scripts" "update-keys.sh")))
     (check-true (string-contains? keys-script "--pin-config"))
     (check-false (regexp-match? #px"cat\\s+\"?\\$KEY_PATH" keys-script))
@@ -90,6 +93,10 @@
       (file->string (build-path project "scripts" "make-update-manifest.sh")))
     (check-true (string-contains? manifest-script "public-key-base64"))
     (check-true (string-contains? manifest-script "--public-key"))
+    ;; macOS is Apple silicon only: the feed carries one macOS payload, and
+    ;; the script fails when that artifact is missing.
+    (check-true (string-contains? manifest-script "macos:arm64:zip:macos-arm64.zip"))
+    (check-false (string-contains? manifest-script "macos-x64"))
     (check-true (string-contains? readme "## Install"))
     (check-true (string-contains? readme "SHA256SUMS"))
 
@@ -144,7 +151,7 @@
             (check-true (regexp-match? #px"^[A-Za-z0-9+/]{43}=$" (hash-ref pinned 'public-key-base64)))
             (define dist (build-path scratch "dist"))
             (make-directory* dist)
-            (for ([artifact (in-list '("macos-arm64.zip" "macos-x64.zip" "windows-x64.zip" "linux-x64.tar.gz"))])
+            (for ([artifact (in-list '("macos-arm64.zip" "windows-x64.zip" "linux-x64.tar.gz"))])
               (call-with-output-file (build-path dist (format "UpdateDemo-0.1.0-~a" artifact))
                 (lambda (out) (displayln "stub" out))))
             (define key.der (build-path scratch "key.der"))
