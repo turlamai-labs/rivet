@@ -284,6 +284,10 @@ jobs:
           install_name_tool -id \
             "@rpath/Racket.framework/Versions/$version_name/Racket" \
             "$version_path/Racket"
+          # install_name_tool rewrites the load commands and leaves the dylib
+          # signature stale. Apple silicon kills a process that pages in a
+          # modified signed image (exit 137), so restore an ad-hoc signature.
+          codesign --force --sign - "$version_path/Racket"
 
           export RIVET_ROOT="$GITHUB_WORKSPACE"
           export RIVET_RACKET_FRAMEWORK_DIR="$framework_dir"
