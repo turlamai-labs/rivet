@@ -440,6 +440,62 @@ Builds a path inside the resource root. Components must be relative and
 must not contain @litchar{.} or @litchar{..} segments; traversal attempts
 are rejected.}
 
+@section[#:tag "native-state"]{Native State Management}
+
+Declare shared state with @racket[define-state] in the Racket backend. The
+backend owns authoritative values; native controls display a projection of
+those values, not a second independent database. Use a backend RPC for atomic
+business operations, rather than composing separate state reads and writes.
+
+@subsection{Generated typed state keys}
+
+In @filepath{rivet.rktd}, set @tt{cpp-state-keys} or @tt{swift-state-keys} to
+@racket[#t] to generate typed native state keys. An absent setting is treated
+as @racket[#f]. The Swift target must import a version of RivetUI containing
+the state API; the C++ target must use the matching runtime headers.
+
+@commandline{raco rivet generate}
+@commandline{raco rivet generate --check}
+
+For a state named @tt{counter} with schema type @racket[Int64], the
+generated Swift key is @tt{RivetStates.counter}; the generated C++ factory
+is @tt{rivet_app::state_key_counter()}. These reuse the schema codecs,
+including record, enum, list and optional types. The wire protocol is
+unchanged. Generation does not subscribe to events or initiate RPCs.
+
+@subsection{Native ownership and lifecycle}
+
+Swift hosts can use @tt{RivetStateStore}, @tt{RivetStateKey},
+@tt{RivetStateEditor}, and @tt{RivetStateEventRelay} from RivetUI. C++ hosts
+can use @tt{StateProjection}, @tt{StateKey}, @tt{StateEditor}, and
+@tt{StateEventRelay} from the headers under @filepath{runtime/include/rivet}.
+These are native APIs, not Racket bindings.
+
+@itemlist[
+ @item{Own the projection on the native UI thread (the main actor in Swift).
+       Refresh initial values explicitly before enabling editable controls.}
+ @item{Forward state events through an ordered, bounded relay. Transport
+       callbacks must not access native controls directly.}
+ @item{Treat pending activity separately from cached values. A newer local
+       operation or event can supersede an earlier pending response.}
+ @item{Distinguish an unloaded key from a loaded optional null. A loaded
+       value of the wrong type is an error, not an absent value.}
+ @item{Close the event relay before resetting the projection and stopping
+       the transport. An overflow requires a new relay and refreshed state.
+       Reset is not cancellation or rollback of remote operations.}]
+
+Local response suppression is not a distributed revision protocol. Relay
+ordering does not establish a total order with independently scheduled RPC
+continuations. Keep transactional invariants in the backend. Editable
+controls should retain a local draft, submit explicitly, and handle failures
+without discarding unsaved edits.
+
+See the repository's
+@hyperlink["https://github.com/turlamai/rivet/blob/main/docs/swift-state-store.md"]{Swift observable state guide}
+and the
+@hyperlink["https://github.com/turlamai/rivet/blob/main/docs/configuration.md"]{project configuration reference}
+for integration details.
+
 @section{Real-Time Chart Series}
 
 @defmodule[rivet/chart]
