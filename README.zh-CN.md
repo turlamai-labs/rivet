@@ -10,7 +10,7 @@
 
 ## 使用入口
 
-当第一方原生交互值得维护 SwiftUI、WinUI 3、GTK4 三份界面时，选择 Rivet。共享领域逻辑归 Racket，渲染与系统交互归原生宿主。需要共享 HTML/CSS 界面时可评估 Glaze。
+Rivet 面向桌面与移动端，各平台使用自身的第一方 UI 技术栈。Racket 承载共享应用逻辑，原生宿主负责渲染与系统交互。桌面交付和移动端基础能力的实际状态见[平台支持状态](#平台支持状态)。
 
 双语主页见 [rivet.jrtx.site](https://rivet.jrtx.site/)。
 

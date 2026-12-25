@@ -10,7 +10,7 @@ Build first-party native desktop apps with [Racket](https://racket-lang.org/). U
 
 ## Start here
 
-Choose Rivet when first-party native interaction is worth maintaining separate SwiftUI, WinUI 3 and GTK4 UIs. Racket owns shared domain logic; native hosts own rendering and OS interaction. For a shared HTML/CSS interface, evaluate Glaze instead.
+Rivet uses each platform’s first-party UI stack across its desktop and mobile scope. Racket hosts shared application logic, and native hosts own rendering and OS interaction. See [Platform status](#platform-status) for desktop delivery and the current mobile foundations.
 
 The bilingual homepage is [rivet.jrtx.site](https://rivet.jrtx.site/).
 

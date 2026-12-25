@@ -24,12 +24,11 @@ Human-first. Agent-native. Local by design.
 
 ## Product boundary
 
-Rivet keeps shared application logic in Racket and uses each platform's
-first-party UI stack: WinUI 3/C++/WinRT on Windows, SwiftUI/AppKit on Apple
-platforms, and GTK4 on Linux. Android uses native Kotlin/Jetpack Compose.
-
-Do not introduce a cross-platform UI DSL, replace RVT1 with an ad-hoc
-transport, or mix distribution/system services into the embedding lifecycle.
+Rivet targets first-party native UI on desktop and mobile with shared Racket
+application logic. Follow the [UI strategy](docs/architecture.md#ui-strategy)
+for platform ownership. Do not introduce WebView application UI, a shared
+widget toolkit, or a cross-platform UI DSL. Keep RVT1 and the embedding
+lifecycle separate from platform distribution and system services.
 Mobile support must be described by its actual maturity: a portable runtime or
 typed companion foundation is not yet a generated, packaged application flow.
 

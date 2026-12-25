@@ -1,6 +1,10 @@
 # Architecture
 
-Rivet is a native desktop application foundation for Racket. It embeds one Racket CS runtime in the application process and connects it to the operating system's first-party UI framework.
+Rivet is a first-party native application framework for Racket with a
+long-term desktop and mobile scope. The desktop hosts embed one Racket CS
+runtime in the application process and connect it to the platform UI. Mobile
+delivery depends on the host and application role described in the
+[desktop and mobile plan](desktop-closeout-mobile-plan.md).
 
 The central design rule is that **Racket is the shared application/runtime layer, not the widget toolkit**.
 
@@ -208,16 +212,17 @@ Schema evolution is checked above the codec. `raco rivet schema --output` writes
 
 ## UI strategy
 
-Rivet deliberately does **not** provide a common widget API in its first layer.
+Rivet shares application logic, typed contracts, and generated clients. Each
+host implements its UI directly in the platform’s first-party stack: WinUI 3
+on Windows, SwiftUI/AppKit on macOS, and GTK4 on Linux. SwiftUI on iOS/iPadOS
+and Kotlin/Jetpack Compose on Android follow the same rule. Rivet excludes
+WebView-based application UI, a framework-owned shared widget toolkit, and
+cross-platform UI DSLs. Products own their UI composition and can use the
+full capabilities of the target platform.
 
-`racket/gui` makes the opposite trade on the UI side: it exposes one Racket widget API (`button%`, `text-field%`, …) implemented by native controls — `NSButton` on macOS, `GtkButton` on Linux, Win32 buttons on Windows — so `racket/gui` applications are native at the control level too. Rivet shares the Racket backend, the typed contract, and the generated clients, but has no widget API: each platform's UI is written in that platform's own current first-party framework (SwiftUI, WinUI 3, GTK4) in Swift / C++ / Kotlin.
-
-Windows applications should be able to use everything WinUI 3 exposes. macOS applications should be able to use everything SwiftUI/AppKit exposes. Linux applications use GTK4 directly under Rivet's [Wayland-first display policy](linux-display.md): native Wayland is the tested release path, while X11/XWayland remains a best-effort toolkit compatibility path. A future Racket declarative UI layer may map a useful common subset to each renderer, but it is deliberately outside the runtime contract and must not prevent platform-native escape hatches.
-
-This differs from:
-
-- Glaze: shared web UI rendered in WebViews;
-- Rivet: shared Racket application/runtime logic with first-party platform UI.
+Linux uses GTK4 directly under Rivet's [Wayland-first display policy](linux-display.md):
+native Wayland is the tested release path, while X11/XWayland remains a
+best-effort toolkit compatibility path.
 
 ## Build artifacts
 
