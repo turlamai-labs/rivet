@@ -122,20 +122,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Use Racket on the shared macOS runner
-              if: runner.os == 'macOS'
-              shell: bash
-              run: |
-                # Racket is preinstalled in the VMPal macOS virtual machine; packages
-                # an earlier job linked into its workspace are removed first.
-                echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
-                if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
-                  echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
-                fi
-                for scope in installation user; do
-                  for pkg in rivet; do
-                    raco pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
-                  done
-                done
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # an earlier job linked into its workspace are removed first.
+          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
+          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
+            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+          fi
+          for scope in installation user; do
+            for pkg in rivet; do
+              raco pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
+            done
+          done
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Package and exercise the SwiftUI Taskboard
