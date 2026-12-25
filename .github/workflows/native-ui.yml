@@ -116,17 +116,13 @@ jobs:
 
   macos:
     name: SwiftUI accessibility and interaction
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: [self-hosted, macos-vmpal]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Use Racket on the shared macOS runner
+        uses: turlamai-labs/infra-check/.github/actions/vmpal-racket@main
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Package and exercise the SwiftUI Taskboard

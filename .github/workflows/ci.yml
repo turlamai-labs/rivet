@@ -157,11 +157,15 @@ jobs:
           bash .github/scripts/smoke-source-package.sh "$archive"
 
   native-protocol:
-    name: Native protocol (${{ matrix.os }})
+    name: Native protocol (${{ matrix.name || matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest]
+        include:
+          # GitHub-hosted macOS minutes are exhausted on the free plan.
+          - os: [self-hosted, macos-vmpal]
+            name: macOS
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -174,16 +178,12 @@ jobs:
 
   swift-runtime:
     name: Swift protocol/runtime
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: [self-hosted, macos-vmpal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Use Racket on the shared macOS runner
+        uses: turlamai-labs/infra-check/.github/actions/vmpal-racket@main
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Test Swift runtime and C bridge
@@ -662,16 +662,12 @@ jobs:
 
   macos-host:
     name: macOS CLI package smoke
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: [self-hosted, macos-vmpal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Use Racket on the shared macOS runner
+        uses: turlamai-labs/infra-check/.github/actions/vmpal-racket@main
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Verify default macOS DMG installation layout
