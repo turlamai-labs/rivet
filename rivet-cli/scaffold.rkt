@@ -941,7 +941,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up embeddable Racket CS
-        uses: turlamai/rivet/.github/actions/setup-embed-racket@~a
+        uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@~a
       - name: Install GTK4, WebKitGTK and packaging tooling
         run: |
           sudo apt-get update
