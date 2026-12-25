@@ -96,7 +96,8 @@ ACCEPTANCE
     "- Linux UI: `linux/src/main.cpp` (GTK4)\n"
     "- Packaged application resources and icons: configure `resources`, `windows-icon`, `macos-icon`, and `linux-icon` in `rivet.rktd`; AppImage release fails closed without `linux-icon`\n"
     "- Continuous integration: `.github/workflows/native.yml` builds and runs acceptance on Windows, macOS, and Linux; keep its Rivet pin in sync with your installed release\n"
-    "- Release preparation: `.github/workflows/release.yml.example` is an inactive checklist; implement and review the product-specific publishing workflow before enabling it\n"
+    "- Release: `.github/workflows/release.yml` builds every platform on a `v*` tag, signs the update feed with the `UPDATE_ED25519_PRIVATE_KEY_B64` secret and publishes a draft release; set that secret (and the macOS signing secrets) before tagging\n"
+    "- Version: `VERSION` and the `version` field in `rivet.rktd` change together; `raco rivet check-release-version` fails CI when they drift\n"
     "- App identity/deployment targets: `rivet.rktd`\n"
     "- Versioned public API baseline: `rivet-schema.json`\n"
     "- Executable completion evidence: `rivet-acceptance.rktd`; its `starter-smoke`\n"
@@ -112,9 +113,9 @@ ACCEPTANCE
     "raco rivet package\n"
     "raco rivet verify\n"
     "```\n\n"
-    "Full tutorial: https://github.com/turlamai/rivet/blob/main/docs/getting-started.md\n"
-    "中文教程: https://github.com/turlamai/rivet/blob/main/docs/getting-started.zh-CN.md\n"
-    "Native-host CI: https://github.com/turlamai/rivet/blob/main/docs/ci.md\n"
+    "Full tutorial: https://github.com/turlamai-labs/rivet/blob/main/docs/getting-started.md\n"
+    "中文教程: https://github.com/turlamai-labs/rivet/blob/main/docs/getting-started.zh-CN.md\n"
+    "Native-host CI: https://github.com/turlamai-labs/rivet/blob/main/docs/ci.md\n"
     "Rivet website: https://rivet.jrtx.site\n")
    name))
 
@@ -181,8 +182,8 @@ is not UX acceptance; if a native leg or visual review is missing, say so
 rather than reporting it as passed.
 
 Rivet's interaction contract and platform driver guidance:
-https://github.com/turlamai/rivet/blob/main/docs/agent-native.md#author-the-product-interaction-contract
-https://github.com/turlamai/rivet/blob/main/docs/native-ui-testing.md
+https://github.com/turlamai-labs/rivet/blob/main/docs/agent-native.md#author-the-product-interaction-contract
+https://github.com/turlamai-labs/rivet/blob/main/docs/native-ui-testing.md
 
 ## Capability sourcing
 
@@ -287,7 +288,7 @@ raco rivet verify
 Pull-request CI must run `raco rivet build` for the Windows, macOS, and Linux
 hosts on the same runner image classes used for release. A release job must not
 be the first place native source is compiled. Follow Rivet's native-host CI
-guide: https://github.com/turlamai/rivet/blob/main/docs/ci.md
+guide: https://github.com/turlamai-labs/rivet/blob/main/docs/ci.md
 
 After changing RPC, Event, State, Record, or Enum declarations, run the
 compatibility gate and rebuild before editing code that consumes generated native APIs.
@@ -332,9 +333,11 @@ jobs:
           distribution: full
           variant: CS
           version: '~a'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
+      - run: raco rivet check-release-version
+      - run: raco test tests/update-test.rkt
       - run: raco rivet acceptance --json > acceptance-report.json
         shell: bash
       - uses: actions/upload-artifact@v7
@@ -357,9 +360,11 @@ jobs:
           distribution: full
           variant: CS
           version: '~a'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
+      - run: raco rivet check-release-version
+      - run: raco test tests/update-test.rkt
       - run: raco rivet acceptance --json > acceptance-report.json
         shell: bash
       - uses: actions/upload-artifact@v7
@@ -373,15 +378,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up embeddable Racket CS
-        uses: turlamai/rivet/.github/actions/setup-embed-racket@~a
+        uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@~a
       - name: Install GTK4 development files
         run: |
           sudo apt-get update
           sudo apt-get install --yes libgtk-4-dev
       - name: Install the matching Rivet package
-        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#~a'
+        run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
+      - run: raco rivet check-release-version
+      - run: raco test tests/update-test.rkt
       - run: raco rivet acceptance --json > acceptance-report.json
         shell: bash
       - uses: actions/upload-artifact@v7
@@ -391,30 +398,6 @@ jobs:
           path: acceptance-report.json
 YAML
    pin (version) pin (version) pin pin pin))
-
-(define starter-release-checklist
-  #<<RELEASE-CHECKLIST
-# Release checklist (generated by Rivet)
-#
-# This is deliberately not an executable publishing workflow.
-# Rename to release.yml only after implementing and reviewing the steps.
-# Keep the native.yml toolchain and Rivet revision identical in release jobs.
-#
-# 1. Require all native-host acceptance jobs for the exact release commit.
-# 2. Configure product identity, version, icons and supported architectures.
-# 3. Run raco rivet doctor --release and raco rivet acceptance --json.
-# 4. Configure publisher credentials in a protected environment.
-#    Never commit private signing keys or expose them to pull requests.
-# 5. Run raco rivet release with the chosen distribution policy.
-#    Never silently fall back from production signing to development signing.
-# 6. Verify the actual artifacts and signed update manifests before publishing.
-# 7. Exercise clean install, upgrade, recovery and uninstall on each target.
-# 8. Publish only verified artifacts; retain the previous recovery release.
-#
-# See https://github.com/turlamai/rivet/blob/main/docs/release-and-updates.md
-# and https://github.com/turlamai/rivet/blob/main/docs/production-signing.md
-RELEASE-CHECKLIST
-  )
 
 (define starter-smoke-test
   #<<SMOKE
@@ -554,20 +537,536 @@ UPDATE-CONFIG
 UPDATE-MODULE
   )
 
+(define starter-update-test
+  #<<UPDATE-TEST
+#lang racket/base
+
+;; Generated trust-root test for the signed update feed. A manifest signed
+;; by the paired key verifies under the pinned key id; a tampered payload, a
+;; foreign key id and a foreign signing key are all rejected. It runs in CI
+;; (`raco test tests/update-test.rkt`) and through `raco rivet acceptance`.
+;; The test generates its own throwaway key pair, so it never needs the
+;; release private key.
+
+(require json
+         net/base64
+         rackunit
+         racket/port
+         racket/runtime-path
+         racket/string
+         rivet/distribution
+         (submod rivet/distribution/crypto keygen))
+
+(define private-key (generate-ed25519-private-key))
+(define public-key
+  (bytes->ed25519-public-key (ed25519-private-key->spki private-key)))
+
+(define artifact
+  (update-artifact 'windows 'x64 "https://updates.example/app.zip"
+                   (make-string 64 #\a) 4 'zip '() #f))
+
+(define manifest
+  (update-manifest "UPDATEDUMMY" "0.2.0" 2 'stable
+                   "2026-01-01T00:00:00Z" "0.1.0" "0.1.0"
+                   #t 100 (list artifact)))
+
+(define (signed-bytes key key-id)
+  (define out (open-output-bytes))
+  (write-signed-manifest manifest key key-id out)
+  (get-output-bytes out))
+
+(define signed (signed-bytes private-key "test-key"))
+
+(check-equal?
+ (update-manifest-version
+  (verify-signed-manifest (open-input-bytes signed) public-key #:key-id "test-key"))
+ "0.2.0")
+
+;; The wrapper key id must be the id the client pinned.
+(check-exn #rx"key"
+           (lambda ()
+             (verify-signed-manifest (open-input-bytes signed)
+                                     public-key
+                                     #:key-id "other-key")))
+
+;; Any payload change invalidates the signature, even when the JSON stays
+;; well-formed.
+(define wrapper (read-json (open-input-bytes signed)))
+(define tampered
+  (hash-set wrapper 'payload
+            (bytes->base64-string
+             (bytes-append (base64-string->bytes (hash-ref wrapper 'payload))
+                           #" "))))
+(check-exn exn:fail?
+           (lambda ()
+             (verify-signed-manifest (open-input-bytes (jsexpr->bytes tampered))
+                                     public-key
+                                     #:key-id "test-key")))
+
+;; A manifest signed by a key the application does not trust is refused.
+(check-exn #rx"verification failed"
+           (lambda ()
+             (verify-signed-manifest
+              (open-input-bytes (signed-bytes (generate-ed25519-private-key) "test-key"))
+              public-key
+              #:key-id "test-key")))
+
+;; Once a real key is pinned, it must be the raw 32-byte form the updater
+;; embeds. An empty placeholder is the pre-key state and fails closed at
+;; runtime through `update-configured?`.
+(define-runtime-path config-path "../shared/update.rktd")
+(define pinned
+  (hash-ref (call-with-input-file config-path read) 'public-key-base64))
+(when (non-empty-string? pinned)
+  (check-equal? (bytes-length (base64-string->bytes pinned)) 32
+                "shared/update.rktd public-key-base64 must be the raw 32-byte key"))
+UPDATE-TEST
+  )
+
+(define (starter-key-script name)
+  (format
+   #<<KEYS
+#!/usr/bin/env bash
+# Generate the Ed25519 update-signing key pair and pin the public half in
+# shared/update.rktd. The private key stays on this machine and never enters
+# the repository: back it up offline, and copy the printed "GitHub secret"
+# line into the repository secret UPDATE_ED25519_PRIVATE_KEY_B64.
+#
+# Usage: scripts/update-keys.sh [private-key-path] [key-id]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+KEY_PATH="${1:-$HOME/.~a/update-signing-key.pem}"
+KEY_ID="${2:-~a-$(date +%Y-%m)}"
+
+exec raco rivet update-keys --key "$KEY_PATH" --key-id "$KEY_ID" \
+  --pin-config "$ROOT/shared/update.rktd"
+KEYS
+   name name))
+
+(define (starter-manifest-script name)
+  (format
+   #<<MANIFEST
+#!/usr/bin/env bash
+# Build and sign update-manifest.json for a release. Signing, hashing and
+# schema validation live in `raco rivet sign-manifest`; this wrapper fixes
+# the four feed artifacts and refuses a signing key that does not pair with
+# the public key pinned in shared/update.rktd.
+#
+#   scripts/make-update-manifest.sh <tag> <dist-dir> <private-key-der>
+#
+#   <tag>               release tag, e.g. v0.1.0 (must match VERSION)
+#   <dist-dir>          directory holding the release artifacts
+#   <private-key-der>   PKCS#8 DER file decoded from UPDATE_ED25519_PRIVATE_KEY_B64
+#
+# The DMG, MSI, deb, rpm and AppImage outputs are human installers; only the
+# portable archives below are update-feed payloads.
+set -euo pipefail
+
+TAG="${1:?usage: make-update-manifest.sh <tag> <dist-dir> <private-key-der>}"
+DIST="${2:?usage: make-update-manifest.sh <tag> <dist-dir> <private-key-der>}"
+KEY="${3:?usage: make-update-manifest.sh <tag> <dist-dir> <private-key-der>}"
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG="$ROOT/shared/update.rktd"
+DIST="$(cd "$DIST" && pwd)"
+cd "$ROOT"
+
+VERSION="${TAG#v}"
+[[ "$VERSION" == "$(tr -d '[:space:]' < VERSION)" ]] || {
+  echo "error: tag $TAG does not match VERSION" >&2
+  exit 1
+}
+[[ -f "$KEY" ]] || { echo "error: missing signing key $KEY" >&2; exit 1; }
+
+APP_ID="$(sed -nE 's/.*\(identifier \. "([^"]+)"\).*/\1/p' rivet.rktd | head -n1)"
+BUILD="$(sed -nE 's/.*\(build \. ([0-9]+)\).*/\1/p' rivet.rktd | head -n1)"
+PUBLIC_B64="$(sed -nE 's/.*\(public-key-base64 \. "([^"]*)"\).*/\1/p' "$CONFIG" | head -n1)"
+KEY_ID="$(sed -nE 's/.*\(key-id \. "([^"]*)"\).*/\1/p' "$CONFIG" | head -n1)"
+[[ -n "$APP_ID" && -n "$BUILD" ]] || {
+  echo "error: could not read identifier/build from rivet.rktd" >&2
+  exit 1
+}
+[[ "$PUBLIC_B64" =~~ ^[A-Za-z0-9+/]{43}=$ && -n "$KEY_ID" ]] || {
+  echo "error: shared/update.rktd has no pinned public key; run scripts/update-keys.sh first" >&2
+  exit 1
+}
+
+# Trust-root guard: the SPKI DER of an Ed25519 key is a fixed 12-byte header
+# plus the raw 32-byte key. `raco rivet sign-manifest --public-key` verifies
+# the written feed against this file and deletes it when the keys do not
+# pair, so a release can never ship a feed installed clients reject.
+STAGE="${TMPDIR:-/tmp}"
+PUB_DER="$(mktemp "$STAGE/~a-pub-XXXXXX.der")"
+trap 'rm -f "$PUB_DER"' EXIT
+{
+  printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'
+  printf '%s' "$PUBLIC_B64" | base64 --decode
+} > "$PUB_DER"
+
+raco rivet check-release-version "$TAG"
+
+ARGS=()
+for artifact in macos:arm64:zip:macos-arm64.zip \
+                macos:x64:zip:macos-x64.zip \
+                windows:x64:zip:windows-x64.zip \
+                linux:x64:targz:linux-x64.tar.gz; do
+  IFS=: read -r platform arch installer file <<< "$artifact"
+  path="$DIST/~a-$VERSION-$file"
+  [[ -s "$path" ]] || { echo "error: missing feed artifact $path" >&2; exit 1; }
+  ARGS+=(--artifact "$platform:$arch:$installer:$path")
+done
+
+raco rivet sign-manifest \
+  --application-id "$APP_ID" \
+  --version "$VERSION" \
+  --build "$BUILD" \
+  --channel stable \
+  --base-url "${RELEASE_ASSET_BASE_URL:-https://github.com/${GITHUB_REPOSITORY:?set GITHUB_REPOSITORY or RELEASE_ASSET_BASE_URL}/releases/download/$TAG}" \
+  --key-id "$KEY_ID" \
+  --private-key "$KEY" \
+  --public-key "$PUB_DER" \
+  --output "$DIST/update-manifest.json" \
+  --rollback-allowed \
+  "${ARGS[@]}"
+
+echo "manifest: $DIST/update-manifest.json (key-id $KEY_ID)"
+MANIFEST
+   name name))
+
+(define (starter-release-workflow name pin racket-version)
+  (format
+   #<<RELEASE
+# Generated by Rivet. Keep the Rivet pin identical to .github/workflows/native.yml.
+#
+# Builds every declared platform on a `v*` tag, signs update-manifest.json
+# with the repository secret UPDATE_ED25519_PRIVATE_KEY_B64 and publishes a
+# draft GitHub release. Promote the draft to Latest only after clean-install,
+# upgrade and recovery checks on each platform.
+#
+# Repository secrets this workflow consumes:
+#   UPDATE_ED25519_PRIVATE_KEY_B64   update-feed signing key
+#                                    (scripts/update-keys.sh prints the value)
+#   DEVELOPER_ID_P12_B64, DEVELOPER_ID_P12_PASSWORD,
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64
+#                                    macOS Developer ID signing and notarization.
+#                                    A tag release without them fails instead of
+#                                    shipping an ad-hoc signed build.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RIVET_PIN: ~a
+
+jobs:
+  preflight:
+    name: Verify version and update signing key
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
+      - name: Version preflight (VERSION == rivet.rktd == tag)
+        run: raco rivet check-release-version "${{ github.ref_name }}"
+      - name: Update trust-root test
+        run: raco test tests/update-test.rkt
+      - name: Prove the signing key pairs with the pinned public key
+        env:
+          UPDATE_ED25519_PRIVATE_KEY_B64: ${{ secrets.UPDATE_ED25519_PRIVATE_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${UPDATE_ED25519_PRIVATE_KEY_B64:-}" ]]; then
+            echo "::error::UPDATE_ED25519_PRIVATE_KEY_B64 is required; refusing to release without a signed update feed"
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/update-signing-key.der"
+          STUBS="$RUNNER_TEMP/stubs"
+          mkdir -p "$STUBS"
+          printf '%s' "$UPDATE_ED25519_PRIVATE_KEY_B64" | base64 --decode > "$KEY"
+          VERSION="${GITHUB_REF_NAME#v}"
+          for artifact in macos-arm64.zip macos-x64.zip windows-x64.zip linux-x64.tar.gz; do
+            printf '~a signing preflight stub\n' > "$STUBS/~a-$VERSION-$artifact"
+          done
+          # make-update-manifest.sh refuses a key that does not pair with the
+          # public key pinned in shared/update.rktd.
+          bash scripts/make-update-manifest.sh "$GITHUB_REF_NAME" "$STUBS" "$KEY"
+          rm -f "$KEY"
+
+  macos:
+    needs: [preflight]
+    name: macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-latest, racket-arch: arm64 }
+          - { arch: x64, runner: macos-15, racket-arch: x64 }
+    env:
+      MACOS_SIGNING_CONFIGURED: ${{ secrets.DEVELOPER_ID_P12_B64 != '' && secrets.ASC_KEY_P8_B64 != '' }}
+      IS_TAG_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: ${{ matrix.racket-arch }}
+          distribution: full
+          variant: CS
+          version: '~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
+      - name: Version preflight
+        run: raco rivet check-release-version "${{ github.ref_name }}"
+      - name: Provision Developer ID certificate
+        if: env.MACOS_SIGNING_CONFIGURED == 'true'
+        env:
+          DEVELOPER_ID_P12_B64: ${{ secrets.DEVELOPER_ID_P12_B64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          P12="$RUNNER_TEMP/developer-id.p12"
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          printf '%s' "$DEVELOPER_ID_P12_B64" | base64 --decode > "$P12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$P12" -k "$KEYCHAIN" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -s "$KEYCHAIN" $(security list-keychains | tr -d '"')
+          rm -f "$P12"
+          IDENTITY_NAME="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep 'Developer ID Application' | head -1 | sed -E 's/^[^"]*"(.*)"$/\1/')"
+          test -n "$IDENTITY_NAME"
+          {
+            echo "RIVET_MACOS_SIGN_IDENTITY=$IDENTITY_NAME"
+            echo "RIVET_MACOS_NOTARY_PROFILE=ASC_NOTARY"
+          } >> "$GITHUB_ENV"
+      - name: Store notarytool keychain profile
+        if: env.MACOS_SIGNING_CONFIGURED == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+        run: |
+          set -euo pipefail
+          P8="$RUNNER_TEMP/asc-api-key.p8"
+          printf '%s' "$ASC_KEY_P8_B64" | base64 --decode > "$P8"
+          xcrun notarytool store-credentials ASC_NOTARY \
+            --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --key "$P8"
+          rm -f "$P8"
+      # DMG + portable zip. With the credentials above `raco rivet release`
+      # Developer ID-signs, notarizes, staples and re-verifies inside rivet.
+      - name: Release (Developer ID signed, notarized)
+        if: env.MACOS_SIGNING_CONFIGURED == 'true'
+        run: raco rivet release --without-updates
+      - name: Release (development signing, dispatch only)
+        if: env.MACOS_SIGNING_CONFIGURED != 'true' && env.IS_TAG_RELEASE != 'true'
+        run: raco rivet release --without-updates --development
+      - name: Tag releases require signing credentials
+        if: env.MACOS_SIGNING_CONFIGURED != 'true' && env.IS_TAG_RELEASE == 'true'
+        run: |
+          echo "::error::Tag releases must be production-signed: set DEVELOPER_ID_P12_B64, DEVELOPER_ID_P12_PASSWORD, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8_B64 on this repository before tagging."
+          exit 1
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in ~a-*; do
+            [[ -f "$f" && "$f" != *.sha256 ]] || continue
+            shasum -a 256 "$f" > "$f.sha256"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/~a-*
+
+  windows:
+    needs: [preflight]
+    name: Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
+        shell: bash
+      - name: Install WiX (MSI toolchain)
+        run: dotnet tool install --global wix --version 5.0.2
+        shell: bash
+      - name: Version preflight
+        run: raco rivet check-release-version "${{ github.ref_name }}"
+        shell: bash
+      # MSI + portable zip. Windows binaries are not Authenticode-signed;
+      # SmartScreen may warn on first launch.
+      - name: Release (MSI + portable zip)
+        run: raco rivet release --without-updates --development
+        shell: bash
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in ~a-*; do
+            [[ -f "$f" && "$f" != *.sha256 ]] || continue
+            sha256sum "$f" > "$f.sha256"
+          done
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/~a-*
+
+  linux:
+    needs: [preflight]
+    name: Linux (x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up embeddable Racket CS
+        uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@~a
+      - name: Install GTK4, WebKitGTK and packaging tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            libgtk-4-dev libadwaita-1-dev libjson-glib-dev libsecret-1-dev \
+            libglib2.0-dev libwebkitgtk-6.0-dev \
+            cmake ninja-build pkg-config file \
+            rpm desktop-file-utils
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
+      - name: Version preflight
+        run: raco rivet check-release-version "${{ github.ref_name }}"
+      # tar.gz (update payload) + deb + rpm + AppImage + portable zip.
+      - name: Release (tar.gz + deb + rpm + AppImage + portable zip)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: raco rivet release --without-updates --development
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in ~a-*; do
+            [[ -f "$f" && "$f" != *.sha256 ]] || continue
+            sha256sum "$f" > "$f.sha256"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/~a-*
+
+  publish:
+    needs: [macos, windows, linux]
+    name: Publish draft release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Bogdanp/setup-racket@v1.15
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '~a'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#~a'
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Sign the update feed and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_ED25519_PRIVATE_KEY_B64: ${{ secrets.UPDATE_ED25519_PRIVATE_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          mv artifacts/~a-* dist/
+          if [[ -f shared/update.rktd ]]; then
+            # The updater trusts only Ed25519-signed manifests; never publish
+            # a release whose feed clients cannot verify.
+            if [[ -z "${UPDATE_ED25519_PRIVATE_KEY_B64:-}" ]]; then
+              echo "::error::UPDATE_ED25519_PRIVATE_KEY_B64 is required; refusing to publish without a signed update manifest"
+              exit 1
+            fi
+            KEY="$RUNNER_TEMP/update-signing-key.der"
+            printf '%s' "$UPDATE_ED25519_PRIVATE_KEY_B64" | base64 --decode > "$KEY"
+            bash scripts/make-update-manifest.sh "$GITHUB_REF_NAME" dist "$KEY"
+            rm -f "$KEY"
+            test -s dist/update-manifest.json
+          fi
+          (cd dist && cat *.sha256 | LC_ALL=C sort -k2 > SHA256SUMS && sha256sum -c SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --title "~a $VERSION" \
+            --generate-notes \
+            dist/*
+RELEASE
+   pin racket-version pin name name
+   racket-version pin name name
+   racket-version pin name name
+   pin pin name name
+   racket-version pin name name))
+
+(define starter-readme-install
+  (string-append
+   #<<INSTALL
+
+## Install
+
+- **Release assets**: No release assets have been published yet. `release.yml` builds every platform on a `v*` tag and publishes a draft GitHub release; promote it to Latest only after clean-install, upgrade and recovery checks on each declared platform.
+- **Verify downloads**: every published asset has a `.sha256` sidecar and is listed in `SHA256SUMS` (`sha256sum -c SHA256SUMS`).
+- **From source**: `raco pkg install --auto rivet`, then `raco rivet build` and `raco rivet package` in this repository.
+INSTALL
+   ))
+(define starter-agents-release
+  #<<AGENTS-RELEASE
+
+## Release and updates
+
+- `.github/workflows/release.yml` builds every platform on a `v*` tag, signs the update feed with the repository secret `UPDATE_ED25519_PRIVATE_KEY_B64` and publishes a draft release. Never publish without the signing secret; a tag release without the macOS signing secrets fails instead of shipping an ad-hoc build.
+- Bump the version in `rivet.rktd` and `VERSION` together, then run `raco rivet check-release-version` (CI runs it on every push).
+- The update trust root is `shared/update.rktd`: `feed-url`, `public-key-base64` and `key-id`. `scripts/update-keys.sh` generates the key pair and pins the public half; `scripts/make-update-manifest.sh` refuses a signing key that does not pair with it. The private key never enters the repository.
+- `tests/update-test.rkt` proves manifest verification and rejection paths; keep it green in CI.
+AGENTS-RELEASE
+  )
+
 (define starter-updates-readme
   (string-append
    "\n## Online updates (generated)\n\n"
    "`app/update.rkt` checks and downloads a signed update into the shared\n"
-   "`shared/update.rktd` feed before any native installation. Fill in\n"
-   "`feed-url`, `public-key-base64` and `key-id`; until then the module fails\n"
-   "closed with a clear message.\n\n"
+   "`shared/update.rktd` feed before any native installation. Run\n"
+   "`scripts/update-keys.sh` to generate the signing key pair and pin the public\n"
+   "key; fill in `feed-url` with the `https` URL that will serve\n"
+   "`update-manifest.json`. Until then the module fails closed with a clear\n"
+   "message.\n\n"
    "The generated module stops at a verified download. Installation, restart,\n"
    "consent and rollback stay in each native host: use MsiHandoff on Windows,\n"
    "AppImageHandoff on Linux, and RivetUpdate on macOS. See\n"
-   "https://github.com/turlamai/rivet/blob/main/docs/release-and-updates.md.\n"))
+   "https://github.com/turlamai-labs/rivet/blob/main/docs/release-and-updates.md.\n"))
+
+(define (write-executable-script path text)
+  (write-text path text)
+  (unless (eq? (system-type 'os) 'windows)
+    (file-or-directory-permissions path #o755)))
 
 (define (create-project! name [parent (current-directory)]
-                            #:with-updates? [with-updates? #f])
+                        #:with-updates? [with-updates? #t])
   (unless (safe-project-name? name)
     (raise-arguments-error 'rivet-new
                            "invalid project name; use letters, digits, '-' or '_'"
@@ -578,10 +1077,15 @@ UPDATE-MODULE
     (raise-arguments-error 'rivet-new "destination already exists" "path" root))
 
   (make-directory* root)
+  (define pin
+    (let ([release (installed-rivet-release-version)])
+      (if release (string-append "v" release) "main")))
   (write-text (build-path root "README.md")
               (string-append (starter-readme name)
-                             (if with-updates? starter-updates-readme "")))
-  (write-text (build-path root "AGENTS.md") starter-agents)
+                             (if with-updates? starter-updates-readme "")
+                             starter-readme-install))
+  (write-text (build-path root "AGENTS.md")
+              (string-append starter-agents starter-agents-release))
   (write-text
    (build-path root "rivet.rktd")
    (format
@@ -596,13 +1100,20 @@ UPDATE-MODULE
     default-macos-min-version
     default-windows-min-version))
   (write-text (build-path root "rivet-acceptance.rktd") acceptance-template)
+  (write-text (build-path root "VERSION")
+              (string-append default-project-version "\n"))
   (write-text (build-path root ".github" "workflows" "native.yml")
               (starter-ci-workflow))
-  (write-text (build-path root ".github" "workflows" "release.yml.example")
-              starter-release-checklist)
+  (write-text (build-path root ".github" "workflows" "release.yml")
+              (starter-release-workflow name pin (version)))
+  (write-executable-script (build-path root "scripts" "update-keys.sh")
+                           (starter-key-script name))
+  (write-executable-script (build-path root "scripts" "make-update-manifest.sh")
+                           (starter-manifest-script name))
   (write-text (build-path root "app" "backend.rkt") backend-template)
   (write-text (build-path root "tests" "smoke.rkt")
               starter-smoke-test)
+  (write-text (build-path root "tests" "update-test.rkt") starter-update-test)
   (when with-updates?
     (write-text (build-path root "app" "update.rkt") starter-update-module)
     (write-text (build-path root "shared" "update.rktd")

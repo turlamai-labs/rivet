@@ -99,7 +99,7 @@ let WebView2 select its executable-adjacent default user data folder (UDF).
 That location is generally not writable by a normal user. A failed automatic
 environment creation has also been observed to trigger a NULL-interface crash
 inside the WinUI 3 WebView2 control's failure path on Windows ARM64/x64
-emulation ([issue #376](https://github.com/turlamai/rivet/issues/376)).
+emulation ([issue #376](https://github.com/turlamai-labs/rivet/issues/376)).
 Rivet cannot repair that upstream control crash by catching an RVT1 exception.
 
 Create one stable, per-user UDF under `%LOCALAPPDATA%` **before** setting
@@ -166,7 +166,7 @@ WebView2 位于可执行文件旁的默认用户数据目录。请在首次初�
 `Program Files` 权限。验证时必须覆盖真实 MSI 安装、普通用户、
 受限管理员令牌、强制退出后立即重启、目录占用/不可写及 Windows ARM64
 模拟运行。此方法属于应用端预防措施，**不代表微软控件内部的崩溃已经修复**。
-问题和验收证据统一跟踪于 [#376](https://github.com/turlamai/rivet/issues/376)。
+问题和验收证据统一跟踪于 [#376](https://github.com/turlamai-labs/rivet/issues/376)。
 
 Microsoft's current references:
 [WebView2 user-data-folder guidance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/user-data-folder) and

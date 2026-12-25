@@ -266,7 +266,7 @@ through the normal error phase. `updater-candidate` exposes the authenticated
 candidate (artifact SHA-256, installer, rollback policy) for hosts that own
 the native install handoff.
 
-`raco rivet new --with-updates` generates a starter version of this surface:
+`raco rivet new` generates a starter version of this surface:
 `app/update.rkt` wraps `make-updater` with the app identity, a persistent
 rollout bucket, and `shared/update.rktd`; it fails closed until the feed URL,
 Ed25519 public key and key id are filled in. The generated module deliberately

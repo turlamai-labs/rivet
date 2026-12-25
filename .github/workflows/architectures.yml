@@ -2,7 +2,7 @@ name: Desktop Architectures
 
 # Clean-runner build/package/verify evidence for every advertised desktop
 # architecture beyond the primary x64/Apple-Silicon entries in ci.yml:
-# Windows ARM64, macOS Intel, and Linux AArch64.
+# Windows ARM64 and Linux AArch64 (macOS is Apple Silicon only).
 on:
   pull_request:
   workflow_dispatch:
@@ -83,7 +83,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'assets\nested' | Out-Null
           Set-Content -Path 'assets\nested\product.txt' -Value 'packaged-resource' -NoNewline
           $config = Get-Content 'rivet.rktd' -Raw
-          $updated = $config.Replace('(resources . ())', '(resources . ("assets")) (cpp-state-keys . #t)').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
+          $updated = $config.Replace('(resources . ("shared"))', '(resources . ("shared" "assets")) (cpp-state-keys . #t)').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
           if ($updated -eq $config) { throw 'failed to customize windows-min-version smoke value' }
           Set-Content -Path 'rivet.rktd' -Value $updated -NoNewline
           raco rivet schema --output rivet-schema.json
@@ -109,100 +109,6 @@ jobs:
           if (-not (Test-Path 'app\backend.rkt')) {
             throw 'raco rivet clean removed application source'
           }
-
-  macos-intel:
-    name: macOS Intel CLI package smoke
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: x64
-          distribution: full
-          variant: CS
-          version: '9.3'
-      - name: Install Rivet
-        # Same live-catalog resolution as the Windows ARM64 job: the full
-        # distribution's default catalog is the release set.
-        run: raco pkg install --auto --no-docs --catalog https://pkgs.racket-lang.org --name rivet --link "$PWD"
-      - name: Verify default macOS DMG installation layout
-        run: raco test rivet/tests/macos-installer.rkt
-      - name: Verify signed portable update transaction
-        run: raco test rivet/tests/platform-artifact-binding.rkt rivet/tests/platform-update-adapter.rkt rivet/tests/platform-targz-update.rkt
-      - name: Check toolchain and JSON diagnostics
-        shell: bash
-        run: |
-          set -euo pipefail
-          raco rivet doctor
-          report="$RUNNER_TEMP/rivet-doctor.json"
-          raco rivet doctor --json > "$report"
-          python3 - "$report" <<'PY'
-          import json, sys
-          with open(sys.argv[1], encoding="utf-8") as f:
-              report = json.load(f)
-          assert report["usable"] is True
-          assert report["runtime"]["petite-boot"]
-          assert report["runtime"]["racket-framework"]
-          assert report["tools"]["plutil"]
-          PY
-      - name: Compile full schema matrix, package, verify, and clean SwiftUI app
-        shell: bash
-        run: |
-          set -euo pipefail
-          root="$(mktemp -d)"
-          cd "$root"
-          raco rivet new Smoke
-          cd Smoke
-          cp "$GITHUB_WORKSPACE/rivet/tests/fixtures/schema-matrix-backend.rkt" app/backend.rkt
-          mkdir -p assets/nested
-          printf %s packaged-resource > assets/nested/product.txt
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("rivet.rktd")
-          original = path.read_text(encoding="utf-8")
-          updated = original.replace('(resources . ())', '(resources . ("assets"))').replace('(macos-min-version . "14.0")', '(macos-min-version . "14.1")')
-          if updated == original:
-              raise SystemExit("failed to customize macos-min-version smoke value")
-          path.write_text(updated, encoding="utf-8")
-          PY
-          raco rivet schema --output rivet-schema.json
-          raco rivet schema check rivet-schema.json --json
-          raco rivet build
-          # Canary for downstream codegen shape: every schema-matrix record
-          # and enum must surface under the RivetTypes namespace in the
-          # generated Swift client - a shape change breaks this first, not
-          # product CI (the failure mode reported in #176).
-          grep -q 'struct MatrixUser' macos-host/Sources/RivetHost/GeneratedBackend.swift
-          grep -q 'RivetTypes.MatrixUser' macos-host/Sources/RivetHost/GeneratedBackend.swift
-          grep -q 'enum AccessLevel' macos-host/Sources/RivetHost/GeneratedBackend.swift
-          grep -q 'RivetTypes.AccessLevel' macos-host/Sources/RivetHost/GeneratedBackend.swift
-          raco rivet package
-          raco rivet verify
-          test -x dist/Smoke.app/Contents/MacOS/Smoke
-          test "$(uname -m)" = x86_64
-          test "$(file dist/Smoke.app/Contents/MacOS/Smoke | grep -c x86_64)" -gt 0
-          test "$(cat dist/Smoke.app/Contents/Resources/app/assets/nested/product.txt)" = packaged-resource
-          codesign --verify --deep --strict dist/Smoke.app
-          test "$(plutil -extract LSMinimumSystemVersion raw -o - dist/Smoke.app/Contents/Info.plist)" = "14.1"
-          # Hardened-runtime qualification of the declared Intel entitlement
-          # set (issue #358): re-sign with the dev overlay (declared keys
-          # plus the ad-hoc library-validation exemption), confirm the
-          # effective signature matches, and re-run the packaged launch
-          # smoke under the hardened signature on x64.
-          raco rivet entitlements --dev-overlay --plist > "$root/dev-overlay.plist"
-          inner="$(find dist/Smoke.app/Contents/Frameworks/Racket.framework/Versions -name Racket -type f | head -n 1)"
-          codesign --force --sign - --options runtime "$inner"
-          codesign --force --sign - --options runtime dist/Smoke.app/Contents/Frameworks/Racket.framework
-          codesign --force --sign - --options runtime --entitlements "$root/dev-overlay.plist" dist/Smoke.app
-          codesign --verify --strict dist/Smoke.app
-          raco rivet entitlements --check-overlay dist/Smoke.app
-          raco rivet verify
-          raco rivet clean
-          test ! -e .rivet
-          test ! -e build
-          test ! -e dist
-          test -f app/backend.rkt
 
   linux-arm64:
     name: Linux ARM64 CLI package smoke
@@ -252,8 +158,8 @@ jobs:
 
           path = Path("rivet.rktd")
           original = path.read_text(encoding="utf-8")
-          updated = original.replace('(resources . ())',
-                                     '(resources . ("assets")) (linux-icon . "assets/icon.png") (cpp-state-keys . #t)')
+          updated = original.replace('(resources . ("shared"))',
+                                     '(resources . ("shared" "assets")) (linux-icon . "assets/icon.png") (cpp-state-keys . #t)')
           if updated == original:
               raise SystemExit("failed to configure Linux ARM64 smoke resource")
           path.write_text(updated, encoding="utf-8")

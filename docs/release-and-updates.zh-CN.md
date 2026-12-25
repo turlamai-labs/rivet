@@ -249,7 +249,7 @@ Authenticode 或深度严格代码签名；开发构建可注入显式校验器�
 抛错会走正常错误阶段使下载失败。`updater-candidate` 向自行负责原生安装交接的宿主暴露
 已认证候选（产物 SHA-256、安装器类型、回滚策略）。
 
-`raco rivet new --with-updates` 会生成这套表面的起步版本：`app/update.rkt` 用应用身份、
+`raco rivet new` 会生成这套表面的起步版本：`app/update.rkt` 用应用身份、
 持久 rollout 桶和 `shared/update.rktd` 包装 `make-updater`；在填入 feed URL、Ed25519 公钥和
 key id 之前失败关闭。生成模块有意停在“已验证下载”；安装、重启、同意和回滚仍属于下文原生
 宿主适配器。

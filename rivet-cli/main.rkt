@@ -42,8 +42,11 @@
   (displayln "  raco rivet dev")
   (displayln "")
   (displayln "The generated README.md points to the backend and native UI files to edit.")
-  (displayln "Guide: https://github.com/turlamai/rivet/blob/main/docs/getting-started.md")
-  (displayln "中文教程: https://github.com/turlamai/rivet/blob/main/docs/getting-started.zh-CN.md"))
+  (when with-updates?
+    (displayln "Release infrastructure is generated: run scripts/update-keys.sh, then set the")
+    (displayln "UPDATE_ED25519_PRIVATE_KEY_B64 repository secret before the first v* tag."))
+  (displayln "Guide: https://github.com/turlamai-labs/rivet/blob/main/docs/getting-started.md")
+  (displayln "中文教程: https://github.com/turlamai-labs/rivet/blob/main/docs/getting-started.zh-CN.md"))
 
 (define (main)
   (define args (vector->list (current-command-line-arguments)))
@@ -52,8 +55,9 @@
      (usage)]
     [(or (list "version") (list "--version") (list "-V"))
      (displayln (rivet-version-line))]
-    [(list "new" name) (create-and-report! name #f)]
+    [(list "new" name) (create-and-report! name #t)]
     [(list "new" name "--with-updates") (create-and-report! name #t)]
+    [(list "new" name "--without-updates") (create-and-report! name #f)]
     [(list "doctor")
      (define run-doctor (command "doctor" 'run-doctor))
      (exit (run-doctor))]

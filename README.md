@@ -4,13 +4,13 @@ Build first-party native desktop apps with [Racket](https://racket-lang.org/). U
 
 **Human-first. Agent-native. Local by design.**
 
-[![CI](https://github.com/turlamai/rivet/actions/workflows/ci.yml/badge.svg)](https://github.com/turlamai/rivet/actions/workflows/ci.yml) ![Racket](https://img.shields.io/badge/Racket-9F1D20?logo=racket&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-WinUI_3-0078D4?logo=windows11&logoColor=white) ![macOS](https://img.shields.io/badge/macOS-SwiftUI-000000?logo=apple&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-GTK4-FCC624?logo=linux&logoColor=111111) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Version](https://img.shields.io/github/v/release/turlamai/rivet?label=version)](https://github.com/turlamai/rivet/releases/latest)
+[![CI](https://github.com/turlamai-labs/rivet/actions/workflows/ci.yml/badge.svg)](https://github.com/turlamai-labs/rivet/actions/workflows/ci.yml) ![Racket](https://img.shields.io/badge/Racket-9F1D20?logo=racket&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-WinUI_3-0078D4?logo=windows11&logoColor=white) ![macOS](https://img.shields.io/badge/macOS-SwiftUI-000000?logo=apple&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-GTK4-FCC624?logo=linux&logoColor=111111) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Version](https://img.shields.io/github/v/release/turlamai-labs/rivet?label=version)](https://github.com/turlamai-labs/rivet/releases/latest)
 
 **English** · [中文](README.zh-CN.md)
 
 ## Start here
 
-Choose Rivet when first-party native interaction is worth maintaining separate SwiftUI, WinUI 3 and GTK4 UIs. Racket owns shared domain logic; native hosts own rendering and OS interaction. For a shared HTML/CSS interface, evaluate Glaze instead.
+Rivet uses each platform’s first-party UI stack across its desktop and mobile scope. Racket hosts shared application logic, and native hosts own rendering and OS interaction. See [Platform status](#platform-status) for desktop delivery and the current mobile foundations.
 
 The bilingual homepage is [rivet.jrtx.site](https://rivet.jrtx.site/).
 
@@ -32,8 +32,9 @@ raco rivet dev
 That is the normal first-run path. `doctor` checks the native toolchain and prints actionable fixes when a required component is missing; `dev` builds and launches the current platform's first-party native host.
 
 Every generated app includes an `AGENTS.md`, an initial `rivet-schema.json`
-compatibility baseline, and a `rivet-acceptance.rktd` executable definition of
-done. `inspect --json` exposes a versioned machine-readable map of project
+compatibility baseline, a `rivet-acceptance.rktd` executable definition of
+done, and a complete release kit (real `release.yml`, signing scripts, updater
+test, `VERSION`). `inspect --json` exposes a versioned machine-readable map of project
 identity, backend/native UI edit points, schema and acceptance checks, target
 maturity, generated paths, and safe lifecycle commands. See [agent-native
 development](docs/agent-native.md) and [product acceptance
@@ -52,7 +53,7 @@ Rivet fills that gap:
 - **First-party native UI** — WinUI 3 on Windows, SwiftUI/AppKit on macOS, GTK4 on Linux
 - **Racket for application logic** — macros, pattern matching, concurrency, data processing, domain logic
 - **One backend contract** — typed RPC, events, shared state, cancellation, and lifecycle over the same RVT1 protocol
-- **Shared application model** — project the backend schema into [Keel](https://github.com/turlamai/keel), the transport-neutral contract shared with [Glaze](https://github.com/turlamai/glaze), without moving RVT1 or native UI ownership
+- **Shared application model** — project the backend schema into [Keel](https://github.com/turlamai-labs/keel), the transport-neutral contract shared with [Glaze](https://github.com/turlamai-labs/glaze), without moving RVT1 or native UI ownership
 - **Generated native clients** — Racket declarations become typed Swift and C++ APIs at build time
 - **Real-time charts** — rolling-time-series widgets on every desktop host over one typed data plane (`rivet/chart` ring buffers, gap-detected binary batches); see [docs/chart-series.md](docs/chart-series.md)
 - **Embedded Racket CS** — the Racket runtime lives inside the application process; no external backend process is required
@@ -212,11 +213,11 @@ For publisher-signed output, use `raco rivet package --production` with the plat
 
 Commercial entitlements are deliberately outside Rivet's framework boundary.
 Products that need offline-verifiable rights can compose Rivet with
-[Permit](https://github.com/turlamai/permit/blob/main/docs/framework-integration.md)
+[Permit](https://github.com/turlamai-labs/permit/blob/main/docs/framework-integration.md)
 or another independent entitlement library; Rivet does not depend on it.
 Products that need online checkout, payment-event handling, or credential
 claim delivery may additionally use
-[Commerce](https://github.com/turlamai/commerce); Commerce remains a
+[Commerce](https://github.com/turlamai-labs/commerce); Commerce remains a
 product/service dependency, never a Rivet subsystem. Products that sell
 manually or operate fully offline do not need it.
 Products may use Rivet's general secure storage for credential state, while
@@ -276,7 +277,7 @@ When `rivet-schema.json` exists at the project root, `raco rivet build` and ever
 ## CLI
 
 ```text
-raco rivet new <name> [--with-updates]  Create a Rivet application
+raco rivet new <name> [--without-updates]  Create a Rivet application with release kit
 raco rivet doctor                  Inspect Racket and native toolchains
 raco rivet doctor --json           Emit machine-readable diagnostics
 raco rivet doctor --release        Run the release gate (freshness, schema, pins)
@@ -387,7 +388,7 @@ swift test --package-path platform/macos -Xcc "-I${racket_include}"
 platform/android/gradlew -p platform/android test
 ```
 
-CI runs the protocol implementation across Racket, C++, Swift, and Kotlin; exercises real embedded Racket round trips on all three desktop platforms; opens the packaged GTK4 host through a headless native Wayland compositor; cross-compiles the portable Swift layers for iOS/watchOS; compiles the generated Kotlin client; smoke-builds, packages, and verifies generated desktop applications; and covers Windows ARM64, macOS Intel, and Linux ARM64 on dedicated clean-runner architecture gates.
+CI runs the protocol implementation across Racket, C++, Swift, and Kotlin; exercises real embedded Racket round trips on all three desktop platforms; opens the packaged GTK4 host through a headless native Wayland compositor; cross-compiles the portable Swift layers for iOS/watchOS; compiles the generated Kotlin client; smoke-builds, packages, and verifies generated desktop applications; and covers Windows ARM64 and Linux ARM64 on dedicated clean-runner architecture gates.
 
 The maintained Taskboard also has platform-native [UI end-to-end gates](docs/native-ui-testing.md): UI Automation on WinUI 3, AXUIElement on SwiftUI/AppKit, and AT-SPI on GTK4/Wayland assert semantic roles, RPC/State/Event behavior, screenshots, and orderly close without introducing a shared UI abstraction.
 
@@ -396,7 +397,7 @@ The maintained Taskboard also has platform-native [UI end-to-end gates](docs/nat
 - **Linux desktop qualification is intentionally bounded** — the release matrix proves native Wayland, package-manager lifecycle, AppImage launch, and system-adapter behavior on maintained distributions. Product-specific GPU, portal, scaling, input, GNOME, and KDE behavior still belongs in each application's release evidence. X11/XWayland is best-effort compatibility, not a release gate.
 - **Apple mobile delivery is foundational** — the portable Swift and typed WatchConnectivity layers exist, but iOS/iPadOS/watchOS project generation, runtime packaging, signing, and store delivery are not complete.
 - **Android remains foundational** — its Kotlin RVT1 codec, coroutine runtime client, typed client code generation, and pinned Gradle build are tested, but Jetpack Compose, JNI, portable Racket CS packaging, signing, and device delivery are not complete.
-- **Architecture evidence covers build/package/verify, not production releases** — clean-runner gates exercise Windows x64/ARM64, macOS Apple-Silicon/Intel, and Linux x64/ARM64, but production release artifacts are still produced by the tag-driven release flow per application.
+- **Architecture evidence covers build/package/verify, not production releases** — clean-runner gates exercise Windows x64/ARM64, macOS Apple Silicon, and Linux x64/ARM64, but production release artifacts are still produced by the tag-driven release flow per application.
 - **No cross-platform declarative UI DSL** — native UI code remains SwiftUI/AppKit or WinUI 3/C++/WinRT.
 - **Publisher credentials remain application-specific** — Rivet automates Authenticode and Developer ID/notarization flows, but certificates, PFX passwords, and Apple notary profiles are intentionally supplied by the application/CI environment rather than stored by Rivet.
 - **The public API is still pre-1.0** — protocol compatibility is versioned, but higher-level APIs may still evolve.
