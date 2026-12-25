@@ -234,6 +234,10 @@ jobs:
           if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
             echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
           fi
+          # The system openssl is LibreSSL without Ed25519.
+          if [ -d "$HOME/tools/openssl/bin" ]; then
+            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
+          fi
           for scope in installation user; do
             for pkg in rivet; do
               "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
