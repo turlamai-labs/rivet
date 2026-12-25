@@ -404,3 +404,28 @@
         #:restart void
         #:health-check (lambda () #t)))))
   (lambda () (delete-directory/files root)))
+
+;; ---------------------------------------------------------------------------
+;; windows-exe-name (#552): the update payload check finds the product's exe
+
+(define payload-root (make-temporary-file "rivet-payload-exe-~a" 'directory))
+(dynamic-wind
+ void
+ (lambda ()
+   (define (touch name)
+     (call-with-output-file (build-path payload-root name) #:exists 'truncate/replace void))
+   (define (exe-name) (define found (windows-payload-executable payload-root))
+     (and found (path->bytes (file-name-from-path found))))
+   (check-false (exe-name) "an empty payload has no application executable")
+   (touch "RivetHost.exe")
+   (check-equal? (exe-name) #"RivetHost.exe" "the scaffold name is preferred when present")
+   (touch "Iris.exe")
+   (check-equal? (exe-name) #"RivetHost.exe" "the scaffold name still wins over other exes")
+   (delete-file (build-path payload-root "RivetHost.exe"))
+   (check-equal? (exe-name) #"Iris.exe" "a single renamed exe is accepted")
+   (touch "Helper.exe")
+   (check-false (exe-name) "two candidate exes are ambiguous and rejected")
+   (touch "racketcs.dll")
+   (delete-file (build-path payload-root "Helper.exe"))
+   (check-equal? (exe-name) #"Iris.exe" "dlls beside the exe do not count as candidates"))
+ (lambda () (delete-directory/files payload-root)))
