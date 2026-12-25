@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `raco rivet new` now generates the release kit by default instead of a comment-only `release.yml.example`: `VERSION`, a real `.github/workflows/release.yml` (signing-key preflight, three-platform build on the same Rivet pin as `native.yml`, Developer ID signing with fail-closed tag behaviour, signed update feed, draft GitHub release), `scripts/update-keys.sh`, `scripts/make-update-manifest.sh`, `tests/update-test.rkt` and a README Install section. `--with-updates` is now the default; pass `--without-updates` to drop only the in-app update client. `raco rivet update-keys --pin-config` pins the public key and key id into `shared/update.rktd`. `raco rivet doctor --release` adds the checks "release kit is complete" and "update trust root is configured".
+
 - Drop Intel macOS. macOS Tahoe 26 is the last macOS for Intel Macs, so Rivet builds for Apple silicon Macs only: `raco rivet build` and `doctor` refuse an Intel Mac, the Intel entitlement policy and the `macos-15-intel` architecture gate are removed, and the updater no longer carries an x64 macOS branch. Windows x64 and Linux x64 are unchanged.
 
 - Raise the Waybill dependency floor to 0.4.4 and delegate bounded sidecar HTTPS transfer. Preserve Rivet's HTML response rejection, progress cadence and optional digest; add scoped CA trust, strict HTTP 200 and HTTPS redirects, framing checks and private staging cleanup. Replace obsolete private HTTP tests with public TLS adapter regressions.
@@ -53,7 +55,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
   top-level forms, five files without a final newline) were fixed with
   whitespace-only edits.
 
-- In-process backend bridge `rivet/bridge` (turlamai/glaze#159): the RVT1
+- In-process backend bridge `rivet/bridge` (turlamai-labs/glaze#159): the RVT1
   client half of `serve` over a pipe pair (`start-bridge!`, `stop-bridge!`,
   `bridge-call`, `bridge-alive?`, `set-bridge-event-handler!`) plus a
   schema-driven app-value codec (`make-bridge-codec` and accessors) extracted

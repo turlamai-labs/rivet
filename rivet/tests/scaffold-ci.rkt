@@ -36,21 +36,27 @@
     (define installed (installed-rivet-release-version))
     (when installed
       (check-true (string-contains? text (string-append "rivet.git#v" installed))))
-    (define release-example
-      (build-path project ".github" "workflows" "release.yml.example"))
-    (check-true (file-exists? release-example))
-    (check-false (file-exists? (build-path project ".github" "workflows" "release.yml")))
-    (define release-text (file->string release-example))
-    (for ([line (in-list (string-split release-text "\n"))])
-      (check-true (string-prefix? line "#") line))
-    (for ([needle (in-list '("doctor --release" "acceptance --json"
-                             "protected environment" "signed update manifests"
-                             "recovery and uninstall"))])
+    ;; PR CI runs the version gate and the updater trust-root test on every
+    ;; platform, so a drifted VERSION or a broken verifier fails before a tag.
+    (check-true (string-contains? text "raco rivet check-release-version"))
+    (check-true (string-contains? text "raco test tests/update-test.rkt"))
+    ;; The release workflow is real, not a comment-only checklist: it fails
+    ;; closed without the update signing secret and without macOS signing
+    ;; credentials on a tag.
+    (define release-workflow (build-path project ".github" "workflows" "release.yml"))
+    (check-true (file-exists? release-workflow))
+    (check-false (file-exists? (build-path project ".github" "workflows" "release.yml.example")))
+    (define release-text (file->string release-workflow))
+    (for ([needle (in-list '("refusing"
+                             "notarytool"
+                             "secrets.UPDATE_ED25519_PRIVATE_KEY_B64"
+                             "raco rivet release"))])
       (check-true (string-contains? release-text needle) needle))
     (define readme (file->string (build-path project "README.md")))
     (check-true (string-contains? readme ".github/workflows/native.yml"))
     (check-true (string-contains? readme "linux-icon"))
-    (check-true (string-contains? readme "release.yml.example"))
+    (check-true (string-contains? readme ".github/workflows/release.yml"))
+    (check-false (string-contains? readme "release.yml.example"))
     ;; The first run must reach a launched app before the full done-check.
     ;; `acceptance --json` rebuilds the native host, so listing it before `dev`
     ;; made every new developer build twice (about two extra minutes) before

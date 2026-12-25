@@ -157,14 +157,37 @@ jobs:
           bash .github/scripts/smoke-source-package.sh "$archive"
 
   native-protocol:
-    name: Native protocol (${{ matrix.os }})
+    name: Native protocol (${{ matrix.name || matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest]
+        include:
+          # GitHub-hosted macOS minutes are exhausted on the free plan.
+          - os: [self-hosted, macos-vmpal]
+            name: macOS
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use Racket on the shared macOS runner
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # an earlier job linked into its workspace are removed first.
+          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
+          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
+            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+          fi
+          # The system openssl is LibreSSL without Ed25519.
+          if [ -d "$HOME/tools/openssl/bin" ]; then
+            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
+          fi
+          for scope in installation user; do
+            for pkg in rivet; do
+              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
+            done
+          done
       - name: Configure
         run: cmake -S runtime -B build/native -DRIVET_BUILD_TESTS=ON
       - name: Build
@@ -174,16 +197,29 @@ jobs:
 
   swift-runtime:
     name: Swift protocol/runtime
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: [self-hosted, macos-vmpal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Use Racket on the shared macOS runner
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # an earlier job linked into its workspace are removed first.
+          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
+          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
+            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+          fi
+          # The system openssl is LibreSSL without Ed25519.
+          if [ -d "$HOME/tools/openssl/bin" ]; then
+            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
+          fi
+          for scope in installation user; do
+            for pkg in rivet; do
+              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
+            done
+          done
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Test Swift runtime and C bridge
@@ -436,7 +472,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'assets\nested' | Out-Null
           Set-Content -Path 'assets\nested\product.txt' -Value 'packaged-resource' -NoNewline
           $config = Get-Content 'rivet.rktd' -Raw
-          $updated = $config.Replace('(resources . ())', '(resources . ("assets")) (cpp-state-keys . #t)').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
+          $updated = $config.Replace('(resources . ("shared"))', '(resources . ("shared" "assets")) (cpp-state-keys . #t)').Replace('(windows-min-version . "10.0.19041.0")', '(windows-min-version . "10.0.19045.0")')
           if ($updated -eq $config) { throw 'failed to customize windows-min-version smoke value' }
           Set-Content -Path 'rivet.rktd' -Value $updated -NoNewline
           raco rivet schema --output rivet-schema.json
@@ -483,7 +519,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'assets\nested' | Out-Null
           Set-Content -Path 'assets\nested\product.txt' -Value 'msi-v1' -NoNewline
           $config = Get-Content 'rivet.rktd' -Raw
-          $updated = $config.Replace('(resources . ())', '(resources . ("assets"))')
+          $updated = $config.Replace('(resources . ("shared"))', '(resources . ("shared" "assets"))')
           if ($updated -eq $config) { throw 'failed to configure the assets resource directory' }
           Set-Content -Path 'rivet.rktd' -Value $updated -NoNewline
           $config = Get-Content 'rivet.rktd' -Raw
@@ -662,16 +698,29 @@ jobs:
 
   macos-host:
     name: macOS CLI package smoke
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: [self-hosted, macos-vmpal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Use Racket on the shared macOS runner
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # an earlier job linked into its workspace are removed first.
+          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
+          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
+            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+          fi
+          # The system openssl is LibreSSL without Ed25519.
+          if [ -d "$HOME/tools/openssl/bin" ]; then
+            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
+          fi
+          for scope in installation user; do
+            for pkg in rivet; do
+              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
+            done
+          done
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Verify default macOS DMG installation layout
@@ -707,7 +756,7 @@ jobs:
           from pathlib import Path
           path = Path("rivet.rktd")
           original = path.read_text(encoding="utf-8")
-          updated = original.replace('(resources . ())', '(resources . ("assets"))').replace('(macos-min-version . "14.0")', '(macos-min-version . "14.1")')
+          updated = original.replace('(resources . ("shared"))', '(resources . ("shared" "assets"))').replace('(macos-min-version . "14.0")', '(macos-min-version . "14.1")')
           if updated == original:
               raise SystemExit("failed to customize macos-min-version smoke value")
           path.write_text(updated, encoding="utf-8")

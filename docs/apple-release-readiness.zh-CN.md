@@ -17,7 +17,7 @@ Rivet 不能承诺苹果审核通过，也不能保证审核速度。本指南�
 
 整个产品组合目前的 Mac 首选发布路径为 Developer ID 官网直接分发，
 而不是自动转入 Mac App Store。参见
-[全局分发政策](https://github.com/turlamai/turlamai.github.io/blob/master/docs/DISTRIBUTION.md)
+[全局分发政策](https://github.com/turlamai-labs/turlamai.github.io/blob/master/docs/DISTRIBUTION.md)
 与 Rivet [生产签名说明](production-signing.md)。
 
 ## 运行构建产物预检

@@ -54,7 +54,7 @@ jobs:
           distribution: full
           variant: CS
           version: '9.3'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#v0.17.0'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#v0.17.0'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -80,7 +80,7 @@ jobs:
           distribution: full
           variant: CS
           version: '9.3'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#v0.17.0'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#v0.17.0'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -97,13 +97,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up embeddable Racket CS
-        uses: turlamai/rivet/.github/actions/setup-embed-racket@v0.17.0
+        uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@v0.17.0
       - name: Install GTK4 development files
         run: |
           sudo apt-get update
           sudo apt-get install --yes libgtk-4-dev
       - name: Install the matching Rivet package and dependencies
-        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#v0.17.0'
+        run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#v0.17.0'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -185,10 +185,10 @@ Rivet 自己的 Ubuntu 任务会通过 `.github/scripts/apt-retry.sh` 执行环�
 
 ## 发布门禁
 
-新项目包含 `.github/workflows/release.yml.example`，这是有意不启用、仅含注释的
-发布检查清单，不会执行发布或签名。先实现产品自己的工作流，审核受保护环境、
-凭据、原生 CI 的准确版本、产物及恢复策略，再重命名为 `release.yml`。
-不能将此示例视为发布验收证据。
+新项目包含真实的 `.github/workflows/release.yml`：签名密钥预检、与 `native.yml` 同一 Rivet pin 的
+三平台构建、签名更新 feed 和 GitHub 草稿版本。缺少 `UPDATE_ED25519_PRIVATE_KEY_B64` 时失败关闭；
+标签发布缺少 macOS 签名 secret 时失败，而不是发出 ad-hoc 签名包。首次打标签前审核受保护环境、
+凭据、产物及恢复策略；`raco rivet doctor --release` 会拒绝不完整的套件或信任根。
 
 推送标签前，应要求上述所有原生宿主任务和产品自己的 Racket 测试通过。
 受保护的发布任务再负责正式打包、签名、公证、更新 manifest 签名与产物发布；

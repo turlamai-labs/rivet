@@ -120,8 +120,8 @@ jobs:
           path = Path("rivet.rktd")
           original = path.read_text(encoding="utf-8")
           updated = original.replace(
-              '(resources . ())',
-              '(resources . ("assets")) (linux-formats . ("deb"))')
+              '(resources . ("shared"))',
+              '(resources . ("shared" "assets")) (linux-formats . ("deb"))')
           if updated == original:
               raise SystemExit("failed to configure Linux smoke resource")
           path.write_text(updated, encoding="utf-8")
@@ -220,16 +220,29 @@ jobs:
 
   macos-roundtrip:
     name: macOS embedded Racket round trip
-    runs-on: macos-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: [self-hosted, macos-vmpal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Use Racket on the shared macOS runner
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # an earlier job linked into its workspace are removed first.
+          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
+          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
+            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
+          fi
+          # The system openssl is LibreSSL without Ed25519.
+          if [ -d "$HOME/tools/openssl/bin" ]; then
+            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
+          fi
+          for scope in installation user; do
+            for pkg in rivet; do
+              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
+            done
+          done
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Build backend and integration runner
@@ -271,6 +284,10 @@ jobs:
           install_name_tool -id \
             "@rpath/Racket.framework/Versions/$version_name/Racket" \
             "$version_path/Racket"
+          # install_name_tool rewrites the load commands and leaves the dylib
+          # signature stale. Apple silicon kills a process that pages in a
+          # modified signed image (exit 137), so restore an ad-hoc signature.
+          codesign --force --sign - "$version_path/Racket"
 
           export RIVET_ROOT="$GITHUB_WORKSPACE"
           export RIVET_RACKET_FRAMEWORK_DIR="$framework_dir"

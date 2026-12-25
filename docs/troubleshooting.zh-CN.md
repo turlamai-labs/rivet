@@ -64,7 +64,7 @@ raco setup rivet
 `raco rivet build` 需要可嵌入的 Racket CS 运行时，而不只是 `racket` 可执行文件。
 把 `RIVET_RACKET_LIBRARY` 和 `RIVET_RACKET_BOOT_DIR` 指向为嵌入构建的运行时，
 或使用生成 CI 工作流所用的同一个 setup action
-（`turlamai/rivet/.github/actions/setup-embed-racket`）。完整契约见
+（`turlamai-labs/rivet/.github/actions/setup-embed-racket`）。完整契约见
 [嵌入](embedding.md)和[持续集成](ci.md)。
 
 **生成的客户端文件与工作树不一致**

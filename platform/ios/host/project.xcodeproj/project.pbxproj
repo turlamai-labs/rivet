@@ -419,7 +419,7 @@
 /* Begin XCRemoteSwiftPackageReference section */
 		4A0009012A00000001 /* XCRemoteSwiftPackageReference "rivet" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/turlamai/rivet.git";
+			repositoryURL = "https://github.com/turlamai-labs/rivet.git";
 			requirement = {
 				kind = branch;
 				branch = feat/mobile-hosts;

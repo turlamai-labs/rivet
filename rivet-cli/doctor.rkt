@@ -1,6 +1,7 @@
 #lang racket/base
 
 (require json
+         net/base64
          racket/file
          racket/list
          racket/path
@@ -737,9 +738,110 @@
         (lambda (error)
           (hash 'name name 'status "fail" 'detail (exn-message error)))])
     (define detail (thunk))
-    (if detail
-        (hash 'name name 'status "fail" 'detail detail)
-        (hash 'name name 'status "pass" 'detail #f))))
+    (cond
+      [(eq? detail 'skip) (hash 'name name 'status "skip" 'detail "not applicable")]
+      [detail (hash 'name name 'status "fail" 'detail detail)]
+      [else (hash 'name name 'status "pass" 'detail #f)])))
+
+;; The repository files a generated project ships so it can release without
+;; a later infrastructure slice. The scaffold writes every entry; the
+;; release doctor refuses a project that lost one (a hand-trimmed kit is how
+;; "release.yml to be built later" comes back).
+(define release-kit-files
+  '("VERSION"
+    "scripts/update-keys.sh"
+    "scripts/make-update-manifest.sh"
+    "tests/update-test.rkt"
+    ".github/workflows/release.yml"))
+
+(define (read-text-file path)
+  (and (file-exists? path) (file->string path)))
+
+(define (workflow-texts root)
+  (define directory (build-path root ".github" "workflows"))
+  (if (not (directory-exists? directory))
+      '()
+      (for/list ([entry (in-list (directory-list directory))]
+                 #:when (regexp-match? #rx"[.]ya?ml$" (path->string entry)))
+        (cons (path->string entry)
+              (file->string (build-path directory entry))))))
+
+(define (release-kit-findings root)
+  (define missing
+    (for/list ([relative (in-list release-kit-files)]
+               #:unless (file-exists? (build-path root relative)))
+      relative))
+  (define release
+    (read-text-file (build-path root ".github" "workflows" "release.yml")))
+  (define ci-texts
+    (for/list ([entry (in-list (workflow-texts root))]
+               #:unless (string=? (car entry) "release.yml"))
+      (cdr entry)))
+  (define (ci-runs? pattern)
+    (findf (lambda (text) (regexp-match? pattern text)) ci-texts))
+  (define readme (read-text-file (build-path root "README.md")))
+  (define agents (read-text-file (build-path root "AGENTS.md")))
+  (define findings
+    (append
+     (if (pair? missing)
+         (list (format "missing ~a: ~a"
+                       (if (= (length missing) 1) "release kit file" "release kit files")
+                       (string-join missing ", ")))
+         '())
+     (if (and release
+              (not (regexp-match? #rx"secrets\\.UPDATE_ED25519_PRIVATE_KEY" release)))
+         (list "release.yml does not consume secrets.UPDATE_ED25519_PRIVATE_KEY(_B64)")
+         '())
+     (if (not (ci-runs? #px"check-release-version"))
+         (list "no CI workflow runs `raco rivet check-release-version`")
+         '())
+     (if (not (ci-runs? #px"raco test [^\n]*update-test[.]rkt"))
+         (list "no CI workflow runs `raco test tests/update-test.rkt`")
+         '())
+     (if (and readme (not (regexp-match? #px"(^|\n)##+\\s+Install" readme)))
+         (list "README.md has no Install section (release assets, checksum verification, build from source)")
+         '())
+     (if (and agents
+              (findf (lambda (line)
+                       (and (regexp-match? #px"release[.]yml|updater|update-manifest" line)
+                            (regexp-match? #px"待建|TBD|to be built|lands with|before enabling" line)))
+                     (string-split agents "\n")))
+         (list "AGENTS.md still defers the release workflow or updater; build it now and remove the deferral")
+         '())))
+  (and (pair? findings) (string-join findings "; ")))
+
+;; The update trust root a generated project pins in shared/update.rktd.
+;; A project without the file opted out of updates; a project that has not
+;; pinned any value yet is the fresh-scaffold state and skips (the release
+;; workflow refuses to sign without a key). Any partial or malformed
+;; configuration fails.
+(define (trust-root-findings root)
+  (define config-path (build-path root "shared" "update.rktd"))
+  (cond
+    [(not (file-exists? config-path)) 'skip]
+    [else
+     (define config (call-with-input-file config-path read))
+     (define feed (hash-ref config 'feed-url ""))
+     (define key (hash-ref config 'public-key-base64 ""))
+     (define key-id (hash-ref config 'key-id ""))
+     (define (empty? value)
+       (or (not value) (string=? (string-trim (format "~a" value)) "")))
+     (cond
+       [(and (empty? feed) (empty? key) (empty? key-id)) 'skip]
+       [else
+        (define key-length
+          (with-handlers ([exn:fail? (lambda (_) 0)])
+            (bytes-length (base64-decode (string->bytes/utf-8 key)))))
+        (define findings
+          (append
+           (if (or (empty? feed) (not (regexp-match? #px"^https://" feed)))
+               (list "feed-url must be the https URL that will serve update-manifest.json")
+               '())
+           (if (= key-length 32)
+               '()
+               (list "public-key-base64 must be the raw 32-byte Ed25519 public key (scripts/update-keys.sh pins it)"))
+           (if (empty? key-id) (list "key-id is empty") '())))
+        (and (pair? findings) (string-join findings "; "))])]))
 
 (define (release-doctor-report project)
   (define root (rivet-project-root project))
@@ -794,6 +896,15 @@
       (lambda ()
         (define findings (repository-pin-findings root installed-version))
         (and (pair? findings) (string-join findings "; "))))
+     ;; Infrastructure-first gate: the repository itself carries the release
+     ;; kit and a pinned update trust root, so a release never waits on a
+     ;; later "add release.yml" slice.
+     (release-check
+      "release kit is complete"
+      (lambda () (release-kit-findings root)))
+     (release-check
+      "update trust root is configured"
+      (lambda () (trust-root-findings root)))
      (release-check
       "installed rivet release is discoverable"
       (lambda ()
@@ -833,7 +944,10 @@
   (printf "Rivet release doctor\n\n")
   (for ([check (in-list (hash-ref report 'checks))])
     (printf "  ~a ~a~a\n"
-            (if (string=? (hash-ref check 'status) "pass") "ok  " "FAIL")
+            (case (hash-ref check 'status)
+              [("pass") "ok  "]
+              [("fail") "FAIL"]
+              [else "skip"])
             (hash-ref check 'name)
             (let ([detail (hash-ref check 'detail)])
               (if detail (format "\n      ~a" detail) ""))))

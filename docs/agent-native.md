@@ -151,7 +151,7 @@ use explicit executable and argument boundaries.
 This documents an observed failure mode, not a claim that all worker-thread
 FFI calls necessarily deadlock or that preloading alone repairs every
 embedding configuration. A general runtime scheduling fix remains open under
-[issue #363](https://github.com/turlamai/rivet/issues/363).
+[issue #363](https://github.com/turlamai-labs/rivet/issues/363).
 
 ### 4. Use a CLI for coarse-grained isolated work
 
