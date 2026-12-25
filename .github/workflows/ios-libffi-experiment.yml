@@ -53,9 +53,8 @@ jobs:
   simulator-toolchain:
     name: Apple ARM64 pb runtime + real iOS Simulator Hello/RPC/restart
     needs: backend-bytecode
-    # macos-15-arm64 remained queued for many hours on this repository.
-    # Use the hosted macos-latest pool and assert arm64 before any cross build.
-    runs-on: macos-latest
+    # The shared macOS runner lives in a self-hosted Apple Silicon VM.
+    runs-on: [self-hosted, macos-vmpal]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
