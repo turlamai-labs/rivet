@@ -16,16 +16,11 @@ concurrency:
 jobs:
   racket-minimum:
     name: Racket 9.0 compatibility
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up minimum supported Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: x64
-          distribution: full
-          variant: CS
-          version: '9.0'
+      - name: Set up minimum supported Racket CS
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Test
@@ -33,7 +28,7 @@ jobs:
 
   racket:
     name: Racket core
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate CI latency reporter
@@ -55,12 +50,7 @@ jobs:
       - name: Test Apple release preflight without publisher credentials
         run: python3 .github/scripts/test-apple-review-preflight.py
       - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: x64
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Set up Racket CS
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Test
@@ -161,7 +151,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: [[self-hosted, linux, x64], [self-hosted, windows, x64]]
         include:
           # GitHub-hosted macOS minutes are exhausted on the free plan.
           - os: [self-hosted, macos-vmpal]
@@ -169,11 +159,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Use Racket on the shared macOS runner
-        if: runner.os == 'macOS'
+      - name: Use the Racket preinstalled on the shared runner
         shell: bash
         run: |
-          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # Racket is preinstalled on every shared self-hosted runner. packages
           # an earlier job linked into its workspace are removed first.
           echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
           if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
@@ -201,11 +190,10 @@ jobs:
     runs-on: [self-hosted, macos-vmpal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Use Racket on the shared macOS runner
-        if: runner.os == 'macOS'
+      - name: Use the Racket preinstalled on the shared runner
         shell: bash
         run: |
-          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # Racket is preinstalled on every shared self-hosted runner. packages
           # an earlier job linked into its workspace are removed first.
           echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
           if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
@@ -317,16 +305,11 @@ jobs:
 
   kotlin-runtime:
     name: Kotlin protocol/runtime
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: x64
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Set up Racket CS
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Set up Java 17
@@ -371,16 +354,11 @@ jobs:
 
   windows-host:
     name: Windows CLI package smoke
-    runs-on: windows-latest
+    runs-on: [self-hosted, windows, x64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: x64
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Set up Racket CS
       - name: Build the device gateway smoke
         shell: pwsh
         run: |
@@ -702,11 +680,10 @@ jobs:
     runs-on: [self-hosted, macos-vmpal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Use Racket on the shared macOS runner
-        if: runner.os == 'macOS'
+      - name: Use the Racket preinstalled on the shared runner
         shell: bash
         run: |
-          # Racket is preinstalled in the VMPal macOS virtual machine; packages
+          # Racket is preinstalled on every shared self-hosted runner. packages
           # an earlier job linked into its workspace are removed first.
           echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
           if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then

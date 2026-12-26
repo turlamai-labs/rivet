@@ -16,16 +16,11 @@ concurrency:
 jobs:
   compat:
     name: Family packages at latest
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Racket CS
-        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
-        with:
-          architecture: x64
-          distribution: full
-          variant: CS
-          version: '9.3'
+      - name: Set up Racket CS
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Update family packages to latest
@@ -37,7 +32,7 @@ jobs:
     name: File a family-compat issue
     needs: compat
     if: ${{ needs.compat.result == 'failure' }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     permissions:
       issues: write
     steps:
