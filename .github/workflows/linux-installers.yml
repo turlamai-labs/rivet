@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     name: Build x64 deb, rpm, and AppImage
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,7 +117,7 @@ jobs:
   appimage-wayland:
     name: AppImage launch on Ubuntu 24.04 Wayland
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     # The bounded apt install budget (3 x 480 s plus update) must fit inside
     # the job timeout, or a slow-mirror day cancels the job mid-install.
     timeout-minutes: 35
@@ -214,7 +214,7 @@ jobs:
   debian-deb-wayland:
     name: deb install, upgrade, launch, and recover on Debian 13 Wayland
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 20
     container: debian:13
     steps:
@@ -378,7 +378,7 @@ jobs:
   fedora-rpm-wayland:
     name: rpm install, upgrade, launch, and recover on Fedora 44 Wayland
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 20
     container: fedora:44
     steps:
@@ -538,7 +538,7 @@ jobs:
 
   flatpak:
     name: Flatpak bundle on Ubuntu 24.04
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     # The GNOME runtime and SDK download is large and the pinned lz4/ncurses
     # modules compile inside the sandbox; keep a realistic wall clock.
     timeout-minutes: 60
