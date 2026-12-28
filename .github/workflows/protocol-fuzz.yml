@@ -2,8 +2,10 @@ name: Protocol Fuzz Smoke
 
 on:
   push:
+    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
     branches: [main]
   pull_request:
+    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
 
 permissions:
   contents: read

@@ -5,6 +5,7 @@ name: Experimental iOS libffi and pb simulator
 # Hello/typed RPC, and restart. Device signing/Release remain separate gates.
 on:
   pull_request:
+    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
     branches: [main, feat/mobile-hosts]
   workflow_dispatch:
 
@@ -53,8 +54,9 @@ jobs:
   simulator-toolchain:
     name: Apple ARM64 pb runtime + real iOS Simulator Hello/RPC/restart
     needs: backend-bytecode
-    # The shared macOS runner lives in a self-hosted Apple Silicon VM.
-    runs-on: [self-hosted, macos-vmpal]
+    # macos-15-arm64 remained queued for many hours on this repository.
+    # Use the hosted macos-latest pool and assert arm64 before any cross build.
+    runs-on: macos-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
