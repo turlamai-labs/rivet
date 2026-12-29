@@ -5,6 +5,7 @@ name: Desktop Architectures
 # Windows ARM64 and Linux AArch64 (macOS is Apple Silicon only).
 on:
   pull_request:
+    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
   workflow_dispatch:
 
 permissions:
