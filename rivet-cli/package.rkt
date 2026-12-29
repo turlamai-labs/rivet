@@ -208,11 +208,12 @@
     (and cli-distribution (place-cli! project cli-distribution destination)))
   (when production?
     (define settings (load-windows-production-signing))
-    ;; Sign Rivet's application executable and the shipped CLI. Bundled
-    ;; Windows App SDK/Racket DLLs remain byte-for-byte upstream artifacts
-    ;; instead of being re-signed.
+    ;; Sign Rivet's application executable (the project's windows-exe-name)
+    ;; and the shipped CLI. Bundled Windows App SDK/Racket DLLs remain
+    ;; byte-for-byte upstream artifacts instead of being re-signed.
     (define executables
-      (cons (build-path destination "RivetHost.exe")
+      (cons (build-path destination
+                        (string-append (project-windows-exe-name project) ".exe"))
             (if packaged-cli (list packaged-cli) '())))
     (for ([executable (in-list executables)])
       (sign-windows-production! executable settings)))

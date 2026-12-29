@@ -171,6 +171,8 @@
                                    [(aarch64 arm64) #t]
                                    [else #f]))])
   (define name (project-name project))
+  (define exe-file (string-append (project-windows-exe-name project) ".exe"))
+  (define install-target (string-append "[INSTALLFOLDER]" exe-file))
   (define identifier (project-identifier project))
   (define display-name (project-display-name project))
   (define publisher (project-publisher project))
@@ -220,11 +222,12 @@
     (if windows-arm64?
         (string-append
          "    <CustomAction Id=\"LaunchApplication\" Directory=\"INSTALLFOLDER\" "
-         "ExeCommand=\"[INSTALLFOLDER]RivetHost.exe\" Execute=\"immediate\" "
+         "ExeCommand=\"" install-target "\" Execute=\"immediate\" "
          "Impersonate=\"yes\" Return=\"asyncNoWait\" />\n")
         (format (string-append
-                 "    <Property Id=\"WixShellExecTarget\" Value=\"[INSTALLFOLDER]RivetHost.exe\" />\n"
-                 "    <CustomAction Id=\"LaunchApplication\" BinaryRef=\"Wix4UtilCA_X64\" DllEntry=\"WixShellExec\" Impersonate=\"yes\" />\n"))))
+                 "    <Property Id=\"WixShellExecTarget\" Value=\"~a\" />\n"
+                 "    <CustomAction Id=\"LaunchApplication\" BinaryRef=\"Wix4UtilCA_X64\" DllEntry=\"WixShellExec\" Impersonate=\"yes\" />\n")
+                install-target)))
   (define installer-ui-xml
     (format (string-append
              "    <WixVariable Id=\"WixUILicenseRtf\" Value=\"~a\" />\n"
@@ -244,7 +247,7 @@
     #:exists 'truncate/replace
     (lambda (out)
       (fprintf out
-               "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Wix xmlns=\"http://wixtoolset.org/schemas/v4/wxs\" xmlns:ui=\"http://wixtoolset.org/schemas/v4/wxs/ui\">\n  <Package Name=\"~a\" Manufacturer=\"~a\" Version=\"~a\" UpgradeCode=\"~a\" Scope=\"perMachine\">\n    <MajorUpgrade DowngradeErrorMessage=\"A newer version is already installed.\" />\n    <MediaTemplate EmbedCab=\"yes\" />\n    <Feature Id=\"Main\"><ComponentGroupRef Id=\"ProductComponents\" /><ComponentGroupRef Id=\"ShortcutComponents\" /></Feature>\n~a~a  </Package>\n  <Fragment><StandardDirectory Id=\"ProgramFiles6432Folder\"><Directory Id=\"INSTALLFOLDER\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><StandardDirectory Id=\"ProgramMenuFolder\"><Directory Id=\"ApplicationProgramsFolder\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><ComponentGroup Id=\"ShortcutComponents\" Directory=\"ApplicationProgramsFolder\">\n    <Component Id=\"StartMenuShortcutComponent\" Guid=\"*\">\n      <Shortcut Id=\"StartMenuApplicationShortcut\" Name=\"~a\" Description=\"~a\" Target=\"[INSTALLFOLDER]RivetHost.exe\" WorkingDirectory=\"INSTALLFOLDER\" />\n      <RemoveFolder Id=\"RemoveApplicationProgramsFolder\" Directory=\"ApplicationProgramsFolder\" On=\"uninstall\" />\n      <RegistryValue Root=\"HKLM\" Key=\"Software\\~a\\Shortcuts\" Name=\"StartMenu\" Type=\"integer\" Value=\"1\" KeyPath=\"yes\" />\n    </Component>\n  </ComponentGroup></Fragment>\n  <Fragment><ComponentGroup Id=\"ProductComponents\" Directory=\"INSTALLFOLDER\">\n"
+               "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Wix xmlns=\"http://wixtoolset.org/schemas/v4/wxs\" xmlns:ui=\"http://wixtoolset.org/schemas/v4/wxs/ui\">\n  <Package Name=\"~a\" Manufacturer=\"~a\" Version=\"~a\" UpgradeCode=\"~a\" Scope=\"perMachine\">\n    <MajorUpgrade DowngradeErrorMessage=\"A newer version is already installed.\" />\n    <MediaTemplate EmbedCab=\"yes\" />\n    <Feature Id=\"Main\"><ComponentGroupRef Id=\"ProductComponents\" /><ComponentGroupRef Id=\"ShortcutComponents\" /></Feature>\n~a~a  </Package>\n  <Fragment><StandardDirectory Id=\"ProgramFiles6432Folder\"><Directory Id=\"INSTALLFOLDER\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><StandardDirectory Id=\"ProgramMenuFolder\"><Directory Id=\"ApplicationProgramsFolder\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><ComponentGroup Id=\"ShortcutComponents\" Directory=\"ApplicationProgramsFolder\">\n    <Component Id=\"StartMenuShortcutComponent\" Guid=\"*\">\n      <Shortcut Id=\"StartMenuApplicationShortcut\" Name=\"~a\" Description=\"~a\" Target=\"~a\" WorkingDirectory=\"INSTALLFOLDER\" />\n      <RemoveFolder Id=\"RemoveApplicationProgramsFolder\" Directory=\"ApplicationProgramsFolder\" On=\"uninstall\" />\n      <RegistryValue Root=\"HKLM\" Key=\"Software\\~a\\Shortcuts\" Name=\"StartMenu\" Type=\"integer\" Value=\"1\" KeyPath=\"yes\" />\n    </Component>\n  </ComponentGroup></Fragment>\n  <Fragment><ComponentGroup Id=\"ProductComponents\" Directory=\"INSTALLFOLDER\">\n"
                (xml-escape display-name)
                (xml-escape publisher)
                (xml-escape (project-version project))
@@ -255,6 +258,7 @@
                (xml-escape display-name)
                (xml-escape display-name)
                (xml-escape display-name)
+               (xml-escape install-target)
                (xml-escape identifier))
       ;; WiX v4 recursively harvests the verified package at build time,
       ;; preserving the runtime/res hierarchy without a second file list.
@@ -281,7 +285,7 @@
           (registry root "" (string-append "URL:" scheme))
           (registry root "URL Protocol" "")
           (registry (string-append root "\\shell\\open\\command") ""
-                    "\"[INSTALLFOLDER]RivetHost.exe\" \"%1\""))
+                    (string-append "\"" install-target "\" \"%1\"")))
         (for ([association (in-list associations)])
           (define extension (hash-ref association 'extension))
           (define class (string-append identifier extension))
@@ -292,7 +296,7 @@
                                                         " Document"))))
           (registry (string-append "Software\\Classes\\" class
                                    "\\shell\\open\\command") ""
-                    "\"[INSTALLFOLDER]RivetHost.exe\" \"%1\""))
+                    (string-append "\"" install-target "\" \"%1\"")))
         (display "    </Component>\n" out))
       (display "  </ComponentGroup></Fragment>\n</Wix>\n" out))))
 
