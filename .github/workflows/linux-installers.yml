@@ -2,6 +2,7 @@ name: Linux Installer Lifecycle
 
 on:
   pull_request:
+    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
   workflow_dispatch:
 
 permissions:
@@ -58,8 +59,8 @@ jobs:
           path = Path("rivet.rktd")
           original = path.read_text(encoding="utf-8")
           updated = original.replace(
-              '(resources . ())',
-              '(resources . ("assets")) '
+              '(resources . ("shared"))',
+              '(resources . ("shared" "assets")) '
               '(linux-icon . "assets/icon.png") '
               '(linux-formats . ("deb" "rpm"))')
           if updated == original:
@@ -598,8 +599,8 @@ jobs:
           path = Path("rivet.rktd")
           original = path.read_text(encoding="utf-8")
           updated = original.replace(
-              '(resources . ())',
-              '(resources . ("assets")) '
+              '(resources . ("shared"))',
+              '(resources . ("shared" "assets")) '
               '(linux-icon . "assets/icon.png") '
               '(linux-formats . ("flatpak")) '
               '(flatpak-finish-args . ("--socket=x11" "--device=dri" "--share=ipc"))')

@@ -70,7 +70,7 @@ jobs:
           distribution: full
           variant: CS
           version: '9.3'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#v0.17.0'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#v0.17.0'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -96,7 +96,7 @@ jobs:
           distribution: full
           variant: CS
           version: '9.3'
-      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#v0.17.0'
+      - run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#v0.17.0'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -113,13 +113,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up embeddable Racket CS
-        uses: turlamai/rivet/.github/actions/setup-embed-racket@v0.17.0
+        uses: turlamai-labs/rivet/.github/actions/setup-embed-racket@v0.17.0
       - name: Install GTK4 development files
         run: |
           sudo apt-get update
           sudo apt-get install --yes libgtk-4-dev
       - name: Install the matching Rivet package and dependencies
-        run: raco pkg install --auto --no-docs 'https://github.com/turlamai/rivet.git#v0.17.0'
+        run: raco pkg install --auto --no-docs 'https://github.com/turlamai-labs/rivet.git#v0.17.0'
       - run: raco rivet doctor
       - run: raco rivet schema check rivet-schema.json
       - run: raco rivet acceptance --json > acceptance-report.json
@@ -219,11 +219,13 @@ not cover them:
 
 ## Release gate
 
-New projects include `.github/workflows/release.yml.example`, an intentionally
-inactive, comment-only release checklist. It does not publish or sign anything.
-Implement the product-specific workflow and review the protected environment,
-credentials, exact native CI revision, artifacts and recovery policy before
-renaming it to `release.yml`. Do not treat the example as release evidence.
+New projects include a real `.github/workflows/release.yml`: a signing-key
+preflight, the same three platform builds as `native.yml` on the same Rivet pin,
+a signed update feed and a draft GitHub release. It fails closed without
+`UPDATE_ED25519_PRIVATE_KEY_B64`, and a tag release without the macOS signing
+secrets fails instead of shipping an ad-hoc build. Review the protected
+environment, credentials, artifacts and recovery policy before the first tag;
+`raco rivet doctor --release` refuses an incomplete kit or trust root.
 
 Before pushing a tag, require all native-host jobs above and the product's
 Racket tests. The protected release job can then add production packaging,
@@ -252,12 +254,12 @@ GitHub repository, including other products in the same account:
 
 ```bash
 GH_TOKEN="$(gh auth token)" python3 .github/scripts/ci-latency.py \
-  --repo turlamai/rivet --repo turlamai/glaze \
-  --repo turlamai/taskly --runs 30
+  --repo turlamai-labs/rivet --repo turlamai-labs/glaze \
+  --repo turlamai-labs/taskly --runs 30
 
 # Machine-readable output, suitable for agent comparisons:
 GH_TOKEN="$(gh auth token)" python3 .github/scripts/ci-latency.py \
-  --repo turlamai/rivet --runs 30 --json
+  --repo turlamai-labs/rivet --runs 30 --json
 ```
 
 The helper fetches the latest runs and each run's job start/end timestamps.

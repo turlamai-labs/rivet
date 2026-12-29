@@ -133,7 +133,7 @@ Escape 取消、失败后保留草稿，并使用 `edit-task-title`、`save-task
 写入快照；但关闭重启、写入错误与恢复、输入法/焦点、实际窗口的完整验收
 仍需在 #347 记录证据。
 
-**[Issue #347](https://github.com/turlamai/rivet/issues/347) 仍然开放。**
+**[Issue #347](https://github.com/turlamai-labs/rivet/issues/347) 仍然开放。**
 Windows 关闭窗口时
 草稿处理、真实键盘/输入法/焦点追踪、缩放/无障碍与人工视觉评审也仍需证据。
 Racket 存储测试通过不代表生产级 UI 体验已经达标。

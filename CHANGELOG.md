@@ -11,6 +11,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Ship an agent CLI with every package. A project declares its CLI entry once in rivet.rktd (`cli`); `package` and `release` build it into a standalone `<name>-cli` program with its own Racket runtime and place it beside the app: `<name>-cli\<name>-cli.exe` on Windows (signed with the app in production), `Contents/MacOS/<name>-cli` with its runtime under `Contents/lib` on macOS (signed and notarized with the bundle), and `/opt/<name>/<name>-cli/bin/<name>-cli` on Linux with a `/usr/bin/<name>-cli` wrapper in the deb and rpm, a `/app/bin/<name>-cli` link in the Flatpak, and `Foo.AppImage --cli ...`. Package verification runs the shipped program with `--help` and fails the package unless it exits 0. The taskboard example ships `rivet-taskboard-cli`.
 
+- `raco rivet new` now generates the release kit by default instead of a comment-only `release.yml.example`: `VERSION`, a real `.github/workflows/release.yml` (signing-key preflight, three-platform build on the same Rivet pin as `native.yml`, Developer ID signing with fail-closed tag behaviour, signed update feed, draft GitHub release), `scripts/update-keys.sh`, `scripts/make-update-manifest.sh`, `tests/update-test.rkt` and a README Install section. `--with-updates` is now the default; pass `--without-updates` to drop only the in-app update client. `raco rivet update-keys --pin-config` pins the public key and key id into `shared/update.rktd`. `raco rivet doctor --release` adds the checks "release kit is complete" and "update trust root is configured".
+
 - Raise the Waybill dependency floor to 0.4.4 and delegate bounded sidecar HTTPS transfer. Preserve Rivet's HTML response rejection, progress cadence and optional digest; add scoped CA trust, strict HTTP 200 and HTTPS redirects, framing checks and private staging cleanup. Replace obsolete private HTTP tests with public TLS adapter regressions.
 
 - Raise the Waybill dependency floor to 0.4.3 for the signed-artifact response framing fix. Delegate complete selected-artifact HTTPS transfer, integrity and staged publication; preserve destination on precommit failure. Progress callbacks now run on the transport worker, optional total timeout includes connection, and HTTP 200 error bodies are checked against the signed size/digest instead of Content-Type alone. Keep unsigned sidecar response policy separate.
@@ -55,7 +57,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
   top-level forms, five files without a final newline) were fixed with
   whitespace-only edits.
 
-- In-process backend bridge `rivet/bridge` (turlamai/glaze#159): the RVT1
+- In-process backend bridge `rivet/bridge` (turlamai-labs/glaze#159): the RVT1
   client half of `serve` over a pipe pair (`start-bridge!`, `stop-bridge!`,
   `bridge-call`, `bridge-alive?`, `set-bridge-event-handler!`) plus a
   schema-driven app-value codec (`make-bridge-codec` and accessors) extracted
