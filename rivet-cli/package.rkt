@@ -205,7 +205,9 @@
     (define settings (load-windows-production-signing))
     ;; Sign Rivet's application executable. Bundled Windows App SDK/Racket DLLs
     ;; remain byte-for-byte upstream artifacts instead of being re-signed.
-    (sign-windows-production! (build-path destination "RivetHost.exe") settings))
+    (sign-windows-production!
+     (build-path destination (string-append (project-windows-exe-name project) ".exe"))
+     settings))
   destination)
 
 (module+ test-support

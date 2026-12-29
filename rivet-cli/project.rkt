@@ -42,6 +42,7 @@
          project-flatpak-manifest
          project-share-paths
          project-linux-binary-name
+         project-windows-exe-name
          project-macos-min-version
          project-windows-min-version)
 
@@ -317,6 +318,12 @@
                    (positive? (string-length v))
                    (regexp-match? #px"^[A-Za-z0-9][A-Za-z0-9._-]*$" v)))
             "executable file name such as \"fulcrum\" (letters, digits, '.', '_', '-')")
+  (optional 'windows-exe-name
+            (lambda (v)
+              (and (string? v)
+                   (positive? (string-length v))
+                   (regexp-match? #px"^[A-Za-z0-9][A-Za-z0-9._-]*$" v)))
+            "Windows executable name such as \"Iris\" (letters, digits, '.', '_', '-')")
   ;; Paths a product reads from a shared or mapped location. `raco rivet
   ;; doctor` reports each mapped drive's redirector status, so a product does
   ;; not discover a dead department share only when its RPC loop stalls.
@@ -497,6 +504,12 @@
 ;; verify, and the launch smoke.
 (define (project-linux-binary-name project)
   (project-ref project 'linux-binary-name (lambda () "RivetHost")))
+
+;; The Windows host executable name (without .exe). Defaults to the scaffold
+;; name so existing projects build unchanged; build, package, the WiX
+;; installer, verify and the update payload check all observe it.
+(define (project-windows-exe-name project)
+  (project-ref project 'windows-exe-name (lambda () "RivetHost")))
 
 (define (project-macos-min-version project)
   (project-ref project
