@@ -166,3 +166,22 @@ notifications and other processes' state. The WinUI host funnels OS
 session end (logoff/shutdown) through the same orderly backend stop as
 the window close; the sleep/wake helpers here are for suspension, which
 does not end the process.
+
+## Print a document
+
+Printing is a product-owned recipe on every platform: the product renders
+its document to a PDF (from Racket, or from its own native code) and
+hands the file to the system. Rivet ships the handoff, not a rendering
+pipeline — text layout and pagination belong to the product.
+
+| Platform | Handoff |
+| --- | --- |
+| Windows | `rivet::system::PrintDocument` — `ShellExecuteW` with the `print` verb: the registered handler for the file type (a PDF reader) prints; a type without a print handler returns false, and the product falls back to opening the document for preview |
+| macOS | `RivetPrinting.printDocument(at:)` — CUPS's `lpr` (`/usr/bin/lpr`, a standard install) queues the file |
+| Linux | `rivet::system::print_document` — `lpr` on PATH through `g_spawn_async` |
+
+All three are asynchronous — the call returns once the job is queued,
+without waiting for paper — and all three report failure (no print
+handler, no `lpr`, unreachable queue) so the product can fall back. The
+recipe: render to a temporary PDF, call the handoff, and on false open
+the document instead (preview → the system's print dialog).
