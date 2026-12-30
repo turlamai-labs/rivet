@@ -274,8 +274,8 @@ gboolean on_window_drop(GtkDropTarget* target, gdouble, gdouble, GdkDrag*,
                         gpointer) {
   auto const* value = gtk_drop_target_get_value(target);
   if (value == nullptr) return FALSE;
-  auto const* list =
-      static_cast<GdkFileList const*>(g_value_get_boxed(value));
+  // gdk_file_list_get_files takes a non-const GdkFileList*.
+  auto* list = static_cast<GdkFileList*>(g_value_get_boxed(value));
   if (list == nullptr) return FALSE;
   std::size_t received = 0;
   std::string names;
