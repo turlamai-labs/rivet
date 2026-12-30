@@ -59,7 +59,7 @@ using window_state::WindowState;
       return false;
     }
   }
-  return ::MoveFileExW(staged.c_str(), temporary.c_str(),
+  return ::MoveFileExW(staged.c_str(), path.c_str(),
                        MOVEFILE_REPLACE_EXISTING) != 0;
 }
 
