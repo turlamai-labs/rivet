@@ -45,12 +45,12 @@ Shipped.
 | --- | --- | --- | --- |
 | Window open / close / quit | Shipped | Platform hosts, native UI CI | — |
 | Window position/size/maximized restore | **Missing** | No `SetWindowPlacement`, frame autosave, or GTK persistence | Per-platform save/restore helper tied to `rivet/system/settings` |
-| Application menu, context menu, accelerators | **Missing** | No `MenuBar`/`MenuFlyout`, `GtkPopoverMenu`, SwiftUI `.commands` | Thin per-platform helpers plus a generated About/Preferences/Quit baseline |
+| Application menu, context menu, accelerators | **Partial** | WinUI `MenuBar`, GTK4 header-bar `GMenu` with F1/Ctrl+Q accels, SwiftUI `.commands`; About/Quit scaffold contract gate | Full per-platform menu helpers (context menus, product menu items, accelerators beyond Quit/About) remain |
 | Tray / status item | Shipped (adapter) | `TrayController`, `NSStatusItem`, StatusNotifierItem | Scaffold does not acquire or wire it; capability reporting is Linux-only |
 | System notifications | **Partial** | Windows balloon, `UNUserNotificationCenter`, D-Bus | No macOS delegate (foreground posts suppressed), no click/action routing, no permission/delivery status |
 | File and folder dialogs | Shipped | Platform adapters | Default directory, message text, and macOS "allow other types" polish |
 | Clipboard | **Partial** | Text-only adapters | No HTML/RTF/image/file-list; document the limit or extend |
-| Drag and drop | **Missing** | No `IDropTarget`/`NSDragging`/`GtkDropTarget` | File-drop helpers plus a doc recipe |
+| Drag and drop | **Partial** | File drops land in a bounded native inbox in every host: portable `rivet::DropInbox` (WinUI `AllowDrop` root grid + `StorageItems`, GTK window-wide `GtkDropTarget`/`GDK_TYPE_FILE_LIST`), SwiftUI `AppModel.droppedFiles` behind `.dropDestination`; product recipe documented (EN+ZH) | Drag-out (source side), custom MIME/data types, file-type filtering, and in-Racket drop events remain |
 | URL schemes and file associations | **Partial** | Windows MSI + macOS `Info.plist` registration | Linux emits no `MimeType`/`x-scheme-handler`; Windows per-machine MSI registration uses HKLM; exact installed ShellExecute URL/file acceptance still requires native proof |
 | Activation delivery into app code | **Partial** | macOS `RivetActivationRouter` buffers deferred URL/file activations; generated SwiftUI host receives opens directly into bounded `AppModel.activatedURLs`; WinUI 3 generated/Taskboard hosts now capture Windows `ActivationArguments()` in a bounded native inbox at process launch (AppInstance second-instance forwarding is covered by packaged and MSI-installed EXE command-line tests; shell URL/file associations and typed Racket RPC remain unverified); GTK4 generated/Taskboard hosts now receive first/second launch arguments into a bounded native `ActivationInbox` (session bus required for remote forwarding) | Wire the product-owned typed Racket activation contract across all three hosts; add actual packaged acceptance coverage |
 | Single instance | **Partial** | Linux lease + argument forwarding; macOS persistent Application Support lease with legacy Caches compatibility and Swift regression tests | Windows/macOS forwarding and generated scaffold lease acquisition remain missing |
@@ -58,14 +58,14 @@ Shipped.
 | Secure storage | Shipped | Credential Manager, Keychain, libsecret | Conditional Linux availability must be checked by the product |
 | Settings / structured logging | **Partial** | `rivet/system/settings.rkt`, `rivet-log` sink | No file sink, rotation, retention, or Racket↔native correlation |
 | Crash capture | **Partial** | Windows filter + restart, Linux `crash.log` | macOS has no hook at all; Windows writes no dump; Linux does not restart |
-| Power / sleep / wake | **Missing** | No `WM_POWERBROADCAST` or `NSWorkspace` sleep hooks | Per-platform helper plus doc |
-| Printing | **Missing** | No `NSPrintOperation`, `GtkPrint*`, WinUI print dialog | Print API plus PDF fallback, or an explicit product-owned recipe |
+| Power / sleep / wake | **Partial** | Sleep/wake helpers with one shared shape: WinUI `PowerEvents` over `WM_POWERBROADCAST` (`PBT_APMSUSPEND`, `PBT_APMRESUMECRITICAL`/`PBT_APMRESUMEAUTOMATIC`), SwiftUI `RivetPowerEvents` over `NSWorkspace` notifications, GTK `PowerEvents` over logind `PrepareForSleep` on the system bus; documented recipe (EN+ZH) | Battery/power-source change (`PBT_APMPOWERSTATUSCHANGE`) routing and on-battery power-mode hints remain |
+| Printing | **Partial** | Document print handoff: `PrintDocument` (`ShellExecuteW` "print") on WinUI, `RivetPrinting` (`/usr/bin/lpr`) on SwiftUI, `print_document` (lpr via `g_spawn_async`) on GTK; the product renders to PDF and hands off — documented recipe (EN+ZH) | Native print dialogs (`NSPrintOperation`, `GtkPrint*`, WinUI print UI), page setup, and progress/cancellation remain |
 | Spellcheck | **Missing** | No `NSSpellChecker`/GTK spell integration | Document native paths or add a per-platform toggle |
 | Theme / dark mode | **Partial** | Linux startup-only helper | Windows/macOS appearance query; live system-change observation |
-| Custom fonts | **Missing** | No platform font registration; `docs/fonts.md` does not exist (`docs/fonts/` is website assets) | Bundle via `resources`, register per platform, document |
+| Custom fonts | **Partial** | `resources`-staged `app/fonts` register process-scoped at startup in every host: GDI `FR_PRIVATE` plus the `ms-appx:///app/fonts/` FontFamily recipe on WinUI, CoreText `.process` on SwiftUI, fontconfig per-config app fonts via `dlopen` (no build-time header dependency) on GTK; native scan suite + scaffold contract + recipe documented (EN+ZH) | Runtime font swap after launch, `.woff`, and per-weight FontFamily subsetting remain |
 | Accessibility | **Partial** | Native UI e2e gate; chart labels | Windows chart has no AutomationPeer/role/tab stop; no cross-platform focus contract |
 | IME / high-DPI / scaling | **Unverified** | Native controls and manifests only | Verify composed text input and chart rendering at 125–200% |
-| About / version / legal / credits | **Missing** | `rivet/app-info` exists; no native surface consumes it | Generated About panel per platform |
+| About / version / legal / credits | **Partial** | About baseline on all three hosts consuming the generated backend header identity (`about-scaffold-contract.rkt`) | Legal/credits surfaces and `rivet/app-info` (runtime metadata) integration remain |
 
 ## Application capability
 
@@ -286,14 +286,16 @@ Completed in this pass, with tests and both language paths where public:
    typed Racket RPC yet. Wire the backend contract and Windows/Linux native
    activation intake, then prove real packaged activation on all three OSes.
    Packaging already registers the schemes; this remains high risk.
-2. **Generated app baseline, remainder** — single-instance acquisition,
-   About/Quit, window-state restore and a release-workflow template in
-   `raco rivet new`. CI, starter test and updater scaffold are done.
+2. **Generated app baseline, remainder** — single-instance acquisition and
+   a release-workflow template in `raco rivet new`. CI, starter test,
+   updater scaffold, About/Quit baseline and window-state restore are done.
 3. **Crash capture, native remainder** — macOS has no fatal-signal hook,
    Windows writes no dump, and Linux does not restart. The Racket reporter,
    rotating sink and support bundle are done.
-4. **Menus, notifications, drag-and-drop, fonts, printing, power/sleep** —
-   native helpers with a documented recipe, not a shared UI DSL.
+4. **Notifications** — native helpers with a documented recipe, not a
+   shared UI DSL. Menus (the About/Quit baseline), drag-and-drop file
+   drops, brand fonts, sleep/wake helpers, and the print handoff are
+   done.
 5. **Cooperative RPC cancellation** — handler-visible check, cleanup window,
    and a real long-running consumer.
 6. **Reproducible framework archives** and **dependency advisory scanning**.

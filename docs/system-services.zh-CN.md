@@ -181,3 +181,47 @@ Linux 集成二进制自检适配器（`RivetIntegration --system`）：lease �
 可选的、有界的 JSONL 文件 sink，支持按大小轮转和私有权限；`make-crash-file-reporter` 把未捕获的 Racket 异常写成同样的有界记录。`call-with-crash-reporting` 记录
 逃逸的 Racket 异常，并在重新抛出前调用 `current-rivet-crash-reporter`。原生致命钩子有意
 保持最小：崩溃处理器必须避免分配和网络访问，然后让 helper 在下次启动时提交报告。
+
+## 窗口几何持久化
+
+生成的宿主在多次启动之间持久化窗口几何。WinUI 宿主保存常态矩形
+（`GetWindowPlacement` 的 `rcNormalPosition`）和最大化标志，在窗口显示前用
+`SetWindowPlacement` 一并恢复。GTK 宿主在窗口关闭请求时保存最后一次非最大化的
+尺寸和最大化标志，并在激活时恢复——Wayland 下位置归合成器所有。SwiftUI 宿主让
+AppKit 的 `frameAutosaveName` 把框架持久化进用户默认项。Windows 与 Linux 的
+文档共用封闭的 `rivet::window_state` 模式
+（`<roaming AppData | $XDG_STATE_HOME>/<identifier>/window-state.json`）；
+无法解析的文档不恢复任何状态。
+
+## 睡眠与唤醒
+
+系统会在挂起前和恢复后告知有窗口的产品，每个平台都通过同一个形状的 helper
+路由：一个 `void(bool sleeping)` 处理器——true 表示现在保存状态并暂停工作，
+false 表示系统已唤醒。
+
+| 平台 | 表面 | 线程 |
+| --- | --- | --- |
+| Windows | `rivet::system::PowerEvents` —— 消息窗口上的 `WM_POWERBROADCAST`（`PBT_APMSUSPEND`、`PBT_APMRESUMECRITICAL`/`PBT_APMRESUMEAUTOMATIC`） | 创建、设置处理器、销毁都在一个线程上；处理器在该线程运行，该线程必须泵消息 |
+| macOS | `RivetPowerEvents` —— 主队列上的 `NSWorkspace.willSleepNotification` / `didWakeNotification` | 处理器在主线程运行 |
+| Linux | `rivet::system::PowerEvents` —— 系统总线上的 logind `PrepareForSleep`（`org.freedesktop.login1.Manager`） | 处理器在默认主上下文派发，与 activation 收件箱和状态 relay 相同 |
+
+产品配方：让 helper 存活整个进程生命周期，睡眠一步保存内存状态，唤醒一步重新
+武装轮询或定时器。把广播当参考性信号——暂停工作，别开始新工作——因为操作系统不
+保证通知与其他进程状态之间的顺序。WinUI 宿主把系统会话结束（注销/关机）汇入与
+窗口关闭相同的有序后端停机；这里的睡眠/唤醒 helper 针对挂起，挂起不会结束进程。
+
+## 打印文档
+
+打印在每个平台都是产品配方案：产品把自己的文档渲染成 PDF（Racket 侧或产品自己的
+原生代码），再把文件交给系统。Rivet 交付的是这个递交动作，不是渲染管线——文本排版
+与分页属于产品。
+
+| 平台 | 递交 |
+| --- | --- |
+| Windows | `rivet::system::PrintDocument` —— `ShellExecuteW` 的 `print` 动词：该文件类型的注册处理器（PDF 阅读器）执行打印；类型没有打印处理器时返回 false，产品回落为打开文档预览 |
+| macOS | `RivetPrinting.printDocument(at:)` —— CUPS 的 `lpr`（`/usr/bin/lpr`，标准安装）把文件加入队列 |
+| Linux | `rivet::system::print_document` —— PATH 上的 `lpr`，经 `g_spawn_async` |
+
+三处都是异步——调用在任务入队后即返回，不等出纸——且三处都报告失败（无打印处理器、
+无 `lpr`、队列不可达）让产品能回落。配方：渲染到临时 PDF，调递交，失败时改为打开
+文档（预览 → 系统打印对话框）。

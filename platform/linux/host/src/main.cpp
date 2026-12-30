@@ -17,8 +17,11 @@
 #include "rpc_bridge.hpp"
 #include "state_scheduler.hpp"
 #include "rivet/state_key.hpp"
+#include "rivet/file_drop.hpp"
 #include "system_services.hpp"
+#include "window_state.hpp"
 #include "activation_inbox.hpp"
+#include "app_fonts.hpp"
 #include "theme.hpp"
 
 namespace {
@@ -39,6 +42,10 @@ struct AppState {
   // Main-context-only; product logic chooses which pending URL/file opens
   // to validate and forward to typed Racket RPCs after backend readiness.
   rivet::system::ActivationInbox activations;
+  // Main-context-only, activation-shaped: files the user drops onto the
+  // window. Product logic drains it and owns the validation and typed
+  // forwarding; a drop never dispatches a backend call by itself.
+  rivet::DropInbox drop_inbox;
   std::int64_t count_value{0};
   rivet::StateProjection projection;
   std::shared_ptr<rivet::StateEventRelay> state_relay;
@@ -231,6 +238,68 @@ void start_backend() {
   });
 }
 
+// The close request is the last moment the window still exists with its
+// user geometry; saving there leaves session teardown — which cannot run
+// UI callbacks — free to stop the backend without the window.
+gboolean on_close_request(GtkWindow* window, gpointer) {
+  rivet::system::save_window_state(window, rivet_app::kIdentifier);
+  return FALSE;  // let the default close handling proceed
+}
+
+// Help > About: the identity the packager pinned into the generated
+// backend header, not anything read from the running machine.
+void on_app_about(GSimpleAction*, GVariant*, gpointer) {
+  if (g_state.window == nullptr) return;
+  gtk_show_about_dialog(
+      g_state.window,
+      "program-name", rivet_app::kDisplayName,
+      "version", rivet_app::kVersion,
+      "comments", "Rivet application host - Racket + GTK4",
+      NULL);
+}
+
+// App > Quit funnels through the window close request, so the persisted
+// geometry and the orderly backend stop both happen exactly as they do for
+// the title-bar close.
+void on_app_quit(GSimpleAction*, GVariant*, gpointer) {
+  if (g_state.window == nullptr) return;
+  gtk_window_close(g_state.window);
+}
+
+// Files the user drops onto the window are recorded in the bounded native
+// drop inbox — an activation-shaped input: the scaffold records and names
+// the receipt in the status line, product logic drains the inbox and
+// forwards validated items to its own typed Racket RPC. Nothing here ever
+// dispatches a backend call by itself.
+gboolean on_window_drop(GtkDropTarget* target, gdouble, gdouble, GdkDrag*,
+                        gpointer) {
+  auto const* value = gtk_drop_target_get_value(target);
+  if (value == nullptr) return FALSE;
+  // gdk_file_list_get_files takes a non-const GdkFileList*.
+  auto* list = static_cast<GdkFileList*>(g_value_get_boxed(value));
+  if (list == nullptr) return FALSE;
+  std::size_t received = 0;
+  std::string names;
+  for (auto* node = gdk_file_list_get_files(list); node != nullptr;
+       node = node->next) {
+    auto* file = static_cast<GFile*>(node->data);
+    auto* path = g_file_get_path(file);
+    if (path == nullptr) continue;  // non-native file: no path to record
+    g_state.drop_inbox.push(path);
+    if (received < 3) {
+      if (!names.empty()) names += ", ";
+      names += path;
+    }
+    g_free(path);
+    ++received;
+  }
+  if (received > 0) {
+    g_state.set_status("Received " + std::to_string(received) +
+                       " file(s): " + names);
+  }
+  return TRUE;  // the drop is accepted, not rejected
+}
+
 void on_increment_clicked(GtkButton*, gpointer) {
   if (g_state.api == nullptr || g_state.state_stream_lost ||
       g_state.projection.activity("counter").has_value()) return;
@@ -260,11 +329,45 @@ void on_activate(GtkApplication* app, gpointer) {
   // Plain GTK4 can receive a portal color scheme that disagrees with the
   // selected theme-name variant. Pin both before creating widgets so native
   // controls and application CSS cannot render on opposite palettes.
+  // A product's brand fonts ship under app/fonts and register per-config
+  // at startup (a missing directory registers zero): Pango then resolves
+  // the family names like system fonts, for this process only.
+  (void)rivet::system::register_app_fonts();
   (void)rivet::linux_ui::ApplyTheme();
 
   auto* window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), "Rivet — Racket + GTK4");
   gtk_window_set_default_size(GTK_WINDOW(window), 460, 320);
+  // The application menu (About, Quit) lives in a header-bar menu button,
+  // the GTK4 CSD convention; F1 and Ctrl+Q are the conventional accels.
+  const GActionEntry app_actions[] = {
+      {"about", on_app_about},
+      {"quit", on_app_quit},
+  };
+  g_action_map_add_action_entries(G_ACTION_MAP(app), app_actions,
+                                  G_N_ELEMENTS(app_actions), nullptr);
+  // Accel tables are plain arrays: a C99 compound literal is not valid
+  // C++ and gcc rejects taking the address of its temporary.
+  const char* about_accels[] = {"F1", nullptr};
+  gtk_application_set_accels_for_action(app, "app.about", about_accels);
+  const char* quit_accels[] = {"<Control>Q", nullptr};
+  gtk_application_set_accels_for_action(app, "app.quit", quit_accels);
+  auto* help_section = g_menu_new();
+  g_menu_append(help_section, "_About", "app.about");
+  auto* menu_model = g_menu_new();
+  g_menu_append_submenu(menu_model, "_Help", G_MENU_MODEL(help_section));
+  g_menu_append(menu_model, "_Quit", "app.quit");
+  auto* header = gtk_header_bar_new();
+  auto* menu_button = gtk_menu_button_new();
+  gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(menu_button),
+                                 G_MENU_MODEL(menu_model));
+  gtk_header_bar_pack_start(GTK_HEADER_BAR(header), menu_button);
+  gtk_window_set_titlebar(GTK_WINDOW(window), header);
+
+  // Wayland owns the window position, so only the size and the maximized
+  // flag are ours to remember across launches (see window_state.hpp).
+  (void)rivet::system::restore_window_state(GTK_WINDOW(window),
+                                            rivet_app::kIdentifier);
 
   auto* root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
   gtk_widget_set_margin_top(root, 40);
@@ -295,6 +398,14 @@ void on_activate(GtkApplication* app, gpointer) {
   g_state.count_label = GTK_LABEL(count);
   g_state.increment = GTK_BUTTON(increment);
   g_state.window = GTK_WINDOW(window);
+  g_signal_connect(window, "close-request", G_CALLBACK(on_close_request),
+                   nullptr);
+  // The whole window accepts file drops; GTK shows the copy cursor from
+  // the target's declared action.
+  auto* drop_target =
+      gtk_drop_target_new(GDK_TYPE_FILE_LIST, GDK_ACTION_COPY);
+  g_signal_connect(drop_target, "drop", G_CALLBACK(on_window_drop), nullptr);
+  gtk_widget_add_controller(window, GTK_EVENT_CONTROLLER(drop_target));
   g_signal_connect(increment, "clicked", G_CALLBACK(on_increment_clicked),
                    nullptr);
 

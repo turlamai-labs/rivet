@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -33,6 +34,13 @@ std::vector<std::string> Capabilities();
 // Command-line activation payload (URL schemes and file associations
 // registered by installers). Mirrors the Windows helper of the same name.
 std::vector<std::string> ActivationArguments();
+
+// Hands a document to the default print queue through CUPS's lpr
+// (a standard install on every desktop). Returns false when no lpr is
+// on PATH or the queue is unreachable — the product then falls back to
+// opening the document for preview. Asynchronous: the handoff returns
+// once the queue accepted the job, without waiting for paper.
+[[nodiscard]] bool print_document(std::filesystem::path const& document);
 
 class SingleInstanceLease final {
  public:

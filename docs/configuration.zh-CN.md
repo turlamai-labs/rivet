@@ -194,6 +194,61 @@ CLI 入口不要依赖 `define-runtime-path` 文件：打包只带走可执行�
 项目的源码目录。需要共享的数据，走产品的数据目录解析器（见下一节），或者放进
 `resources`。
 
+## 窗口状态
+
+生成的宿主会在启动时恢复用户离开时的窗口几何信息——位置、大小、最大化标记——并在关闭时
+再次保存，让桌面产品在原处重新打开。这是原生宿主行为：在后端启动之前运行，Racket 侧不
+保留任何相关状态。
+
+| 平台 | 持久化内容 | 位置 |
+| --- | --- | --- |
+| Windows | 位置、大小、最大化（常态矩形） | `<Roaming AppData>\<identifier>\window-state.json` |
+| macOS | 位置、大小 | AppKit 的窗口自动保存（用户 defaults） |
+| Linux | 大小、最大化 | `$XDG_STATE_HOME/<identifier>/window-state.json` |
+
+Linux 上 Wayland 的窗口位置由 compositor 决定，因此 GTK 宿主只恢复大小和最大化标记，
+绝不猜测位置。Windows 和 Linux 的文件共用一个封闭 schema（`x`、`y`、`width`、`height`、
+`maximized`）；损坏或无法识别的文档不会恢复任何内容。既有项目可以照当前宿主模板里的
+恢复与保存调用（窗口创建后的 `restore_window_state` / 关闭时的 `save_window_state`）
+添加同样的行为。
+
+## 文件拖放
+
+生成的宿主接受用户拖到窗口上的文件，并记录在一个有界的原生收件箱里——与命令行
+activation 收件箱同一种形状。脚手架自己从不派发后端调用：接受拖放只是记录，
+由产品逻辑决定如何处理。
+
+| 平台 | 接受面 | 记录 |
+| --- | --- | --- |
+| Windows | 根网格 `AllowDrop`，copy 操作，`StorageItems` | `MainWindow::TakeDroppedFiles()` |
+| macOS | 窗口内容上的 `.dropDestination(for: URL.self)` | `AppModel.droppedFiles` |
+| Linux | 覆盖窗口的 `GtkDropTarget`（`GDK_TYPE_FILE_LIST`，copy） | `drop_inbox` 成员 |
+
+每条记录是一个 UTF-8 文件路径。空路径或超长路径整项拒绝——绝不从多字节字符中间
+截断；收件箱满时丢最旧的一项，而不是丢最新的拖放。产品侧的配方：后端就绪后取出
+（drain）收件箱，逐条校验路径——用户什么都能拖进来，未检查前每条都当不可信输入
+——再把接受的条目转发给产品自己的 typed Racket RPC。拖放一个文件不得隐式打开它：
+脚手架只记录并在状态栏点名这次接收。
+
+## 自定义字体
+
+产品的品牌字体走现有的 `resources` 声明——把项目的 `fonts/` 目录加进列表——每个生成的
+宿主都会在启动时进程作用域注册它们：不为其他应用安装任何东西，目录缺失或为空则注册零
+个字体。扫描只注册三种桌面内嵌扩展名 `.ttf`、`.otf`、`.ttc`，按文件名顺序注册，
+家族在所有平台上确定可用。
+
+文本如何解析家族按平台而定：
+
+| 平台 | 注册 | 使用家族 |
+| --- | --- | --- |
+| Windows | `AddFontResourceExW` + `FR_PRIVATE`（GDI 栈） | XAML 文本引用文件：`FontFamily("ms-appx:///app/fonts/<file>#<Family Name>")` —— WinUI 3 在 unpackaged 应用中把 `ms-appx` 解析到可执行文件目录（它自家生成的 `App.xaml.g.h` 硬编码这个 provider），而 DirectWrite 不枚举私有字体 |
+| macOS | `CTFontManagerRegisterFontsForURL` + `.process`（CoreText） | `Font.custom("<Family Name>")` / AppKit 家族名——进程内像系统字体一样可用 |
+| Linux | fontconfig 每配置 app 字体（`FcConfigAppFontAddFile`；经 `dlopen` 解析，无构建期头文件依赖） | GTK 部件与 CSS `font-family: "<Family Name>"`，经 Pango |
+
+Windows 需要区分：GDI 注册覆盖菜单、原生弹层与 GDI/Win2D 绘制，而 XAML 的
+`FontFamily("Name")` 走 DirectWrite 系统集合（不枚举私有字体）——所以 XAML 用上面的
+文件引用形式。
+
 ## 应用数据目录
 
 资源是只读的，随应用一起发布。可变的用户数据——文档、偏好、缓存、数据库——由产品在运行时写入，Rivet 有意不提供相关 API：位置遵循各平台约定，并保持在产品控制之下。

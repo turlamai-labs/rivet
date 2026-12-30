@@ -47,6 +47,26 @@ std::vector<std::string> ActivationArguments() {
   return arguments;
 }
 
+bool print_document(std::filesystem::path const& document) {
+  // CUPS's lpr takes the job if the queue accepts it; the handoff returns
+  // once the job is queued, without waiting for paper.
+  gchar* argv[] = {const_cast<gchar*>("lpr"),
+                   const_cast<gchar*>(document.c_str()), nullptr};
+  GError* error = nullptr;
+  gboolean spawned = g_spawn_async(
+      nullptr, argv, nullptr,
+      static_cast<GSpawnFlags>(G_SPAWN_SEARCH_PATH |
+                               G_SPAWN_STDOUT_TO_DEV_NULL |
+                               G_SPAWN_STDERR_TO_DEV_NULL),
+      nullptr, nullptr, nullptr, &error);
+  if (spawned == FALSE) {
+    if (error) g_error_free(error);
+    return false;
+  }
+  if (error) g_error_free(error);
+  return true;
+}
+
 namespace {
 
 bool secrets_service_available() {
