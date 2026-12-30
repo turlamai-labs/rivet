@@ -8,12 +8,15 @@
 
 #include <functional>
 
-namespace rivet::system {
+// gio's opaque types, forward-declared at global scope exactly as gio
+// spells them, so the declarations merge with gio's own headers: the
+// callback's signature stays identical to GDBusSignalCallback without
+// pulling gio into every translation unit. An alias inside the
+// namespace would introduce a second, incompatible struct.
+struct _GDBusConnection;
+struct _GVariant;
 
-// Forward declarations of the gio types, spelled exactly as gio spells
-// them, so the header does not pull gio into every translation unit.
-using GDBusConnection = struct _GDBusConnection;
-using GVariant = struct _GVariant;
+namespace rivet::system {
 
 class PowerEvents final {
  public:
@@ -36,12 +39,12 @@ class PowerEvents final {
  private:
   // A static member keeps the gio callback shape while reaching this
   // class's private state, the way the WinUI host's WndProc does.
-  static void OnPrepareForSleep(GDBusConnection* connection,
+  static void OnPrepareForSleep(struct _GDBusConnection* connection,
                                 char const* sender_name,
                                 char const* object_path,
                                 char const* interface_name,
                                 char const* signal_name,
-                                GVariant* parameters, void* user_data);
+                                struct _GVariant* parameters, void* user_data);
 
   void* subscription_{nullptr};
   void* connection_{nullptr};

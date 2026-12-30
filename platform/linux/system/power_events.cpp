@@ -55,9 +55,10 @@ void PowerEvents::SetSleepWakeHandler(SleepWakeHandler handler) {
   handler_ = std::move(handler);
 }
 
-void PowerEvents::OnPrepareForSleep(GDBusConnection*, char const*,
+void PowerEvents::OnPrepareForSleep(struct _GDBusConnection*,
                                     char const*, char const*, char const*,
-                                    GVariant* parameters, void* user_data) {
+                                    char const*, struct _GVariant* parameters,
+                                    void* user_data) {
   auto* self = static_cast<PowerEvents*>(user_data);
   if (self == nullptr) return;
   gboolean start = FALSE;

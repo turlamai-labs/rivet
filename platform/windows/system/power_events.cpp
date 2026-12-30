@@ -1,5 +1,7 @@
 #include "power_events.hpp"
 
+#include <system_error>
+
 namespace rivet::system {
 namespace {
 
@@ -16,7 +18,12 @@ PowerEvents::PowerEvents() {
   window_ = ::CreateWindowExW(0, kPowerEventsWindowClass, L"", 0, 0, 0, 0, 0,
                               HWND_MESSAGE, nullptr, window_class.hInstance,
                               nullptr);
-  if (window_ == nullptr) ThrowLastError("CreateWindowExW");
+  if (window_ == nullptr) {
+    // ThrowLastError is private to system_services.cpp; this unit reports
+    // the failure the same way it would.
+    throw std::system_error(static_cast<int>(::GetLastError()),
+                             std::system_category(), "CreateWindowExW");
+  }
   ::SetWindowLongPtrW(window_, GWLP_USERDATA,
                       reinterpret_cast<LONG_PTR>(this));
 }
