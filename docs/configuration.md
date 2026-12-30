@@ -227,7 +227,7 @@ installer format, and verification:
 
 | Platform | Where the program lands |
 | --- | --- |
-| Windows | `<install dir>\<name>-cli\<name>-cli.exe` (runtime DLLs beside it); the MSI harvests the directory |
+| Windows | `<install dir>\<name>-cli\<name>-cli.exe` (runtime DLLs beside it); the MSI harvests the directory and appends `<install dir>\<name>-cli` to the machine PATH, removed again at uninstall |
 | macOS | `<name>.app/Contents/MacOS/<name>-cli` (runtime under `Contents/lib`), signed and notarized with the app |
 | Linux | `/opt/<name>/<name>-cli/bin/<name>-cli`, plus a `/usr/bin/<name>-cli` wrapper in the deb and rpm; Flatpak links it as `/app/bin/<name>-cli`; `Foo.AppImage --cli ...` runs it |
 
@@ -236,6 +236,14 @@ The CLI must answer `--help` with exit code 0; `raco rivet package` and
 not, so an installer never ships a CLI that cannot start. Size cost: the CLI
 carries its own Racket runtime (about 20 MB on Windows, where the host
 embeds its runtime as static data and cannot share one).
+
+`raco rivet inspect --json` reports the declared entry, the shipped program
+name, and the `--help` contract under the `cli` key, so an agent can
+discover the CLI on an installed machine. The CLI and its runtime are
+ordinary files inside the package, so they count toward every
+`raco rivet measure size` artifact budget, and their only third-party
+surface — the staged Racket runtime — is the Racket component the
+generated SBOM and notices already list.
 
 The CLI entry must not rely on `define-runtime-path` files: only the
 launcher and its runtime are shipped, not the project's source tree. Read
