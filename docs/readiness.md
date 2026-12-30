@@ -62,7 +62,7 @@ Shipped.
 | Printing | **Missing** | No `NSPrintOperation`, `GtkPrint*`, WinUI print dialog | Print API plus PDF fallback, or an explicit product-owned recipe |
 | Spellcheck | **Missing** | No `NSSpellChecker`/GTK spell integration | Document native paths or add a per-platform toggle |
 | Theme / dark mode | **Partial** | Linux startup-only helper | Windows/macOS appearance query; live system-change observation |
-| Custom fonts | **Missing** | No platform font registration; `docs/fonts.md` does not exist (`docs/fonts/` is website assets) | Bundle via `resources`, register per platform, document |
+| Custom fonts | **Partial** | `resources`-staged `app/fonts` register process-scoped at startup in every host: GDI `FR_PRIVATE` plus the `ms-appx:///app/fonts/` FontFamily recipe on WinUI, CoreText `.process` on SwiftUI, fontconfig per-config app fonts via `dlopen` (no build-time header dependency) on GTK; native scan suite + scaffold contract + recipe documented (EN+ZH) | Runtime font swap after launch, `.woff`, and per-weight FontFamily subsetting remain |
 | Accessibility | **Partial** | Native UI e2e gate; chart labels | Windows chart has no AutomationPeer/role/tab stop; no cross-platform focus contract |
 | IME / high-DPI / scaling | **Unverified** | Native controls and manifests only | Verify composed text input and chart rendering at 125–200% |
 | About / version / legal / credits | **Partial** | About baseline on all three hosts consuming the generated backend header identity (`about-scaffold-contract.rkt`) | Legal/credits surfaces and `rivet/app-info` (runtime metadata) integration remain |

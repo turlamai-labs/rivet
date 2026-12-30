@@ -36,6 +36,7 @@
     <ClCompile Include="$(RivetSourceRoot)platform\windows\system\system_services.cpp" />
     <ClCompile Include="$(RivetSourceRoot)platform\windows\update\update_handoff.cpp" />
     <ClCompile Include="$(RivetSourceRoot)platform\windows\system\window_state.cpp" />
+    <ClCompile Include="$(RivetSourceRoot)platform\windows\system\app_fonts.cpp" />
     <ClCompile Include="$(RivetSourceRoot)runtime\src\device_session.cpp" />
     <ClCompile Include="$(RivetSourceRoot)runtime\src\device_session_host.cpp" />
     <ClCompile Include="$(RivetSourceRoot)runtime\src\discovery_advertisement.cpp" />

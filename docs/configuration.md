@@ -287,6 +287,29 @@ accepted ones to the product's own typed Racket RPC. Dropping a file must
 not implicitly open it: the scaffold only records the receipt and names
 it in the status line.
 
+## Custom fonts
+
+A product's brand fonts ship through the existing `resources` declaration —
+add the project's `fonts/` directory to the list — and every generated host
+registers them at startup, process-scoped: nothing is installed for other
+applications, and a missing or empty directory registers zero fonts. The
+scan registers exactly the three desktop-embedded extensions, `.ttf`,
+`.otf`, and `.ttc`, in filename order, so the families are available
+deterministically on every platform.
+
+How text resolves the families is per platform:
+
+| Platform | Registration | Using the family |
+| --- | --- | --- |
+| Windows | `AddFontResourceExW` with `FR_PRIVATE` (GDI stack) | XAML text references the file: `FontFamily("ms-appx:///app/fonts/<file>#<Family Name>")` — WinUI 3 resolves `ms-appx` against the executable's directory for unpackaged apps (its own generated `App.xaml.g.h` hard-codes this provider), and DirectWrite does not enumerate private fonts |
+| macOS | `CTFontManagerRegisterFontsForURL` with `.process` (CoreText) | `Font.custom("<Family Name>")` / AppKit family name — the process sees them like system fonts |
+| Linux | fontconfig per-config app fonts (`FcConfigAppFontAddFile`; resolved with `dlopen`, no build-time header dependency) | GTK widgets and CSS `font-family: "<Family Name>"` through Pango |
+
+Windows needs the distinction: the GDI registration covers menus, native
+popups, and GDI/Win2D drawing, while XAML `FontFamily("Name")` resolves
+through DirectWrite's system collection, which does not enumerate private
+fonts — hence the file-reference form above.
+
 ## Application data directories
 
 Resources are read-only and ship with the application. Mutable user data —

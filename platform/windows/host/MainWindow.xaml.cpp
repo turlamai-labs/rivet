@@ -7,6 +7,7 @@
 #include "state_scheduler.hpp"
 #include "winui_window.hpp"
 #include "window_state.hpp"
+#include "app_fonts.hpp"
 
 #include <cstdint>
 #include <stdexcept>
@@ -78,6 +79,9 @@ MainWindow::MainWindow(std::vector<std::wstring> initial_activations) {
   activations_.push_all(std::move(initial_activations));
   InitializeComponent();
   Title(L"Rivet — Racket + WinUI 3");
+  // A product's brand fonts ship under app\fonts and register
+  // process-private at startup (a missing directory registers zero).
+  (void)rivet::system::RegisterAppFonts();
   // Only titled windows opt in; absent brand resources keep the native default.
   (void)rivet::system::ApplyAppIcon(*this);
   // Ordinary window close and OS session end (logoff/shutdown) both funnel
