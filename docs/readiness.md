@@ -58,7 +58,7 @@ Shipped.
 | Secure storage | Shipped | Credential Manager, Keychain, libsecret | Conditional Linux availability must be checked by the product |
 | Settings / structured logging | **Partial** | `rivet/system/settings.rkt`, `rivet-log` sink | No file sink, rotation, retention, or Racket↔native correlation |
 | Crash capture | **Partial** | Windows filter + restart, Linux `crash.log` | macOS has no hook at all; Windows writes no dump; Linux does not restart |
-| Power / sleep / wake | **Missing** | No `WM_POWERBROADCAST` or `NSWorkspace` sleep hooks | Per-platform helper plus doc |
+| Power / sleep / wake | **Partial** | Sleep/wake helpers with one shared shape: WinUI `PowerEvents` over `WM_POWERBROADCAST` (`PBT_APMSUSPEND`, `PBT_APMRESUMECRITICAL`/`PBT_APMRESUMEAUTOMATIC`), SwiftUI `RivetPowerEvents` over `NSWorkspace` notifications, GTK `PowerEvents` over logind `PrepareForSleep` on the system bus; documented recipe (EN+ZH) | Battery/power-source change (`PBT_APMPOWERSTATUSCHANGE`) routing and on-battery power-mode hints remain |
 | Printing | **Missing** | No `NSPrintOperation`, `GtkPrint*`, WinUI print dialog | Print API plus PDF fallback, or an explicit product-owned recipe |
 | Spellcheck | **Missing** | No `NSSpellChecker`/GTK spell integration | Document native paths or add a per-platform toggle |
 | Theme / dark mode | **Partial** | Linux startup-only helper | Windows/macOS appearance query; live system-change observation |
@@ -292,9 +292,10 @@ Completed in this pass, with tests and both language paths where public:
 3. **Crash capture, native remainder** — macOS has no fatal-signal hook,
    Windows writes no dump, and Linux does not restart. The Racket reporter,
    rotating sink and support bundle are done.
-4. **Notifications, fonts, printing, power/sleep** — native helpers with
-   a documented recipe, not a shared UI DSL. Menus (the About/Quit
-   baseline) and drag-and-drop file drops are done.
+4. **Notifications, printing** — native helpers with a documented
+   recipe, not a shared UI DSL. Menus (the About/Quit baseline),
+   drag-and-drop file drops, brand fonts, and sleep/wake helpers are
+   done.
 5. **Cooperative RPC cancellation** — handler-visible check, cleanup window,
    and a real long-running consumer.
 6. **Reproducible framework archives** and **dependency advisory scanning**.

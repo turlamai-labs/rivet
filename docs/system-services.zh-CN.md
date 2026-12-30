@@ -181,3 +181,31 @@ Linux 集成二进制自检适配器（`RivetIntegration --system`）：lease �
 可选的、有界的 JSONL 文件 sink，支持按大小轮转和私有权限；`make-crash-file-reporter` 把未捕获的 Racket 异常写成同样的有界记录。`call-with-crash-reporting` 记录
 逃逸的 Racket 异常，并在重新抛出前调用 `current-rivet-crash-reporter`。原生致命钩子有意
 保持最小：崩溃处理器必须避免分配和网络访问，然后让 helper 在下次启动时提交报告。
+
+## 窗口几何持久化
+
+生成的宿主在多次启动之间持久化窗口几何。WinUI 宿主保存常态矩形
+（`GetWindowPlacement` 的 `rcNormalPosition`）和最大化标志，在窗口显示前用
+`SetWindowPlacement` 一并恢复。GTK 宿主在窗口关闭请求时保存最后一次非最大化的
+尺寸和最大化标志，并在激活时恢复——Wayland 下位置归合成器所有。SwiftUI 宿主让
+AppKit 的 `frameAutosaveName` 把框架持久化进用户默认项。Windows 与 Linux 的
+文档共用封闭的 `rivet::window_state` 模式
+（`<roaming AppData | $XDG_STATE_HOME>/<identifier>/window-state.json`）；
+无法解析的文档不恢复任何状态。
+
+## 睡眠与唤醒
+
+系统会在挂起前和恢复后告知有窗口的产品，每个平台都通过同一个形状的 helper
+路由：一个 `void(bool sleeping)` 处理器——true 表示现在保存状态并暂停工作，
+false 表示系统已唤醒。
+
+| 平台 | 表面 | 线程 |
+| --- | --- | --- |
+| Windows | `rivet::system::PowerEvents` —— 消息窗口上的 `WM_POWERBROADCAST`（`PBT_APMSUSPEND`、`PBT_APMRESUMECRITICAL`/`PBT_APMRESUMEAUTOMATIC`） | 创建、设置处理器、销毁都在一个线程上；处理器在该线程运行，该线程必须泵消息 |
+| macOS | `RivetPowerEvents` —— 主队列上的 `NSWorkspace.willSleepNotification` / `didWakeNotification` | 处理器在主线程运行 |
+| Linux | `rivet::system::PowerEvents` —— 系统总线上的 logind `PrepareForSleep`（`org.freedesktop.login1.Manager`） | 处理器在默认主上下文派发，与 activation 收件箱和状态 relay 相同 |
+
+产品配方：让 helper 存活整个进程生命周期，睡眠一步保存内存状态，唤醒一步重新
+武装轮询或定时器。把广播当参考性信号——暂停工作，别开始新工作——因为操作系统不
+保证通知与其他进程状态之间的顺序。WinUI 宿主把系统会话结束（注销/关机）汇入与
+窗口关闭相同的有序后端停机；这里的睡眠/唤醒 helper 针对挂起，挂起不会结束进程。
