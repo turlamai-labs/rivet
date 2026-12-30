@@ -59,6 +59,12 @@ struct RivetHostApp: App {
             ContentView()
                 .environmentObject(model)
                 .frame(minWidth: 520, minHeight: 360)
+                // AppKit persists the window frame under this autosave name
+                // in the user's defaults, so the window reopens where the
+                // user left it. This platform remembers position and size;
+                // on Linux the compositor owns position and the GTK host
+                // restores the size and maximized flag from a state file.
+                .frameAutosaveName("RivetHostMainWindow")
                 .task {
                     OrderlySignalHandling.install()
                     model.start()
