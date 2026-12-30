@@ -79,6 +79,16 @@ struct RivetHostApp: App {
                 // backend has not started. Avoid requiring a newer RivetSystem
                 // router ABI from an already-installed package version.
                 .onOpenURL { url in model.receiveActivatedURLs([url]) }
+                .sheet(isPresented: $model.showAbout) { AboutPanel() }
+        }
+        .commands {
+            // Replace the stock About item with one that shows the identity
+            // the packager pinned into the generated backend header.
+            CommandGroup(replacing: .appInfo) {
+                Button("About \(RivetGeneratedConfig.displayName)") {
+                    model.showAbout = true
+                }
+            }
         }
     }
 }
@@ -108,6 +118,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 final class AppModel: ObservableObject {
     @Published var status = "Starting embedded Racket CS…"
+    @Published var showAbout = false
     @Published var count: Int64 = 0
     @Published var ready = false
 
@@ -183,6 +194,29 @@ final class AppModel: ObservableObject {
         }
     }
 
+}
+
+/// The About surface: identity pinned at build time, never read from the
+/// running machine.
+private struct AboutPanel: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(RivetGeneratedConfig.displayName)
+                .font(.title2)
+                .bold()
+            Text("Version \(RivetGeneratedConfig.version) (build \(RivetGeneratedConfig.build))")
+            Text("Channel: \(RivetGeneratedConfig.releaseChannel)")
+                .font(.footnote)
+            Text(RivetGeneratedConfig.identifier)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text("Rivet application host \u{2014} Racket + SwiftUI")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(24)
+        .frame(minWidth: 280, minHeight: 160)
+    }
 }
 
 /// Applies AppKit's frame autosave to the enclosing NSWindow exactly once.

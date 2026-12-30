@@ -45,7 +45,7 @@ Shipped.
 | --- | --- | --- | --- |
 | Window open / close / quit | Shipped | Platform hosts, native UI CI | — |
 | Window position/size/maximized restore | **Missing** | No `SetWindowPlacement`, frame autosave, or GTK persistence | Per-platform save/restore helper tied to `rivet/system/settings` |
-| Application menu, context menu, accelerators | **Missing** | No `MenuBar`/`MenuFlyout`, `GtkPopoverMenu`, SwiftUI `.commands` | Thin per-platform helpers plus a generated About/Preferences/Quit baseline |
+| Application menu, context menu, accelerators | **Partial** | WinUI `MenuBar`, GTK4 header-bar `GMenu` with F1/Ctrl+Q accels, SwiftUI `.commands`; About/Quit scaffold contract gate | Full per-platform menu helpers (context menus, product menu items, accelerators beyond Quit/About) remain |
 | Tray / status item | Shipped (adapter) | `TrayController`, `NSStatusItem`, StatusNotifierItem | Scaffold does not acquire or wire it; capability reporting is Linux-only |
 | System notifications | **Partial** | Windows balloon, `UNUserNotificationCenter`, D-Bus | No macOS delegate (foreground posts suppressed), no click/action routing, no permission/delivery status |
 | File and folder dialogs | Shipped | Platform adapters | Default directory, message text, and macOS "allow other types" polish |
@@ -65,7 +65,7 @@ Shipped.
 | Custom fonts | **Missing** | No platform font registration; `docs/fonts.md` does not exist (`docs/fonts/` is website assets) | Bundle via `resources`, register per platform, document |
 | Accessibility | **Partial** | Native UI e2e gate; chart labels | Windows chart has no AutomationPeer/role/tab stop; no cross-platform focus contract |
 | IME / high-DPI / scaling | **Unverified** | Native controls and manifests only | Verify composed text input and chart rendering at 125–200% |
-| About / version / legal / credits | **Missing** | `rivet/app-info` exists; no native surface consumes it | Generated About panel per platform |
+| About / version / legal / credits | **Partial** | About baseline on all three hosts consuming the generated backend header identity (`about-scaffold-contract.rkt`) | Legal/credits surfaces and `rivet/app-info` (runtime metadata) integration remain |
 
 ## Application capability
 
@@ -286,9 +286,9 @@ Completed in this pass, with tests and both language paths where public:
    typed Racket RPC yet. Wire the backend contract and Windows/Linux native
    activation intake, then prove real packaged activation on all three OSes.
    Packaging already registers the schemes; this remains high risk.
-2. **Generated app baseline, remainder** — single-instance acquisition,
-   About/Quit, window-state restore and a release-workflow template in
-   `raco rivet new`. CI, starter test and updater scaffold are done.
+2. **Generated app baseline, remainder** — single-instance acquisition and
+   a release-workflow template in `raco rivet new`. CI, starter test,
+   updater scaffold, About/Quit baseline and window-state restore are done.
 3. **Crash capture, native remainder** — macOS has no fatal-signal hook,
    Windows writes no dump, and Linux does not restart. The Racket reporter,
    rotating sink and support bundle are done.

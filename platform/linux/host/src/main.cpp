@@ -240,6 +240,26 @@ gboolean on_close_request(GtkWindow* window, gpointer) {
   return FALSE;  // let the default close handling proceed
 }
 
+// Help > About: the identity the packager pinned into the generated
+// backend header, not anything read from the running machine.
+void on_app_about(GSimpleAction*, GVariant*, gpointer) {
+  if (g_state.window == nullptr) return;
+  gtk_show_about_dialog(
+      g_state.window,
+      "program-name", rivet_app::kDisplayName,
+      "version", rivet_app::kVersion,
+      "comments", "Rivet application host - Racket + GTK4",
+      NULL);
+}
+
+// App > Quit funnels through the window close request, so the persisted
+// geometry and the orderly backend stop both happen exactly as they do for
+// the title-bar close.
+void on_app_quit(GSimpleAction*, GVariant*, gpointer) {
+  if (g_state.window == nullptr) return;
+  gtk_window_close(g_state.window);
+}
+
 void on_increment_clicked(GtkButton*, gpointer) {
   if (g_state.api == nullptr || g_state.state_stream_lost ||
       g_state.projection.activity("counter").has_value()) return;
@@ -274,6 +294,30 @@ void on_activate(GtkApplication* app, gpointer) {
   auto* window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), "Rivet — Racket + GTK4");
   gtk_window_set_default_size(GTK_WINDOW(window), 460, 320);
+  // The application menu (About, Quit) lives in a header-bar menu button,
+  // the GTK4 CSD convention; F1 and Ctrl+Q are the conventional accels.
+  const GActionEntry app_actions[] = {
+      {"about", on_app_about},
+      {"quit", on_app_quit},
+  };
+  g_action_map_add_action_entries(G_ACTION_MAP(app), app_actions,
+                                  G_N_ELEMENTS(app_actions), nullptr);
+  gtk_application_set_accels_for_action(
+      app, "app.about", (const char*[]){"F1", nullptr});
+  gtk_application_set_accels_for_action(
+      app, "app.quit", (const char*[]){"<Control>Q", nullptr});
+  auto* help_section = g_menu_new();
+  g_menu_append(help_section, "_About", "app.about");
+  auto* menu_model = g_menu_new();
+  g_menu_append_submenu(menu_model, "_Help", G_MENU_MODEL(help_section));
+  g_menu_append(menu_model, "_Quit", "app.quit");
+  auto* header = gtk_header_bar_new();
+  auto* menu_button = gtk_menu_button_new();
+  gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(menu_button),
+                                 G_MENU_MODEL(menu_model));
+  gtk_header_bar_pack_start(GTK_HEADER_BAR(header), menu_button);
+  gtk_window_set_titlebar(GTK_WINDOW(window), header);
+
   // Wayland owns the window position, so only the size and the maximized
   // flag are ours to remember across launches (see window_state.hpp).
   (void)rivet::system::restore_window_state(GTK_WINDOW(window),
