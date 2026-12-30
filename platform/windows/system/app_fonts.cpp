@@ -8,6 +8,10 @@
 
 #include <windows.h>
 
+// AddFontResourceExW lives in Gdi32; the shared system_services.cpp
+// pragmas do not cover it.
+#pragma comment(lib, "Gdi32.lib")
+
 namespace rivet::system {
 namespace {
 
