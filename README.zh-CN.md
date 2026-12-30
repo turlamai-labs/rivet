@@ -54,6 +54,7 @@ Rivet 补上的是这一层：
 - **自动生成原生客户端** —— Racket 侧的声明在构建时生成 Swift/C++/Kotlin 类型化 API
 - **实时图表** —— 三桌面宿主统一的滚动时间序列控件走同一套类型化数据面（`rivet/chart` 环形缓冲 + 带间隙检测的二进制批次）；见 [docs/chart-series.md](docs/chart-series.md)
 - **进程内嵌 Racket CS** —— 不需要额外启动后端进程，Racket runtime 直接嵌入应用
+- **随应用交付 agent CLI** —— 在 rivet.rktd 里声明一个 `cli` 入口，每个安装包都会带一个独立的 `<name>-cli` 程序（随应用一起签名、公证），它不需要桌面应用运行；打包校验会实际运行 `--help`。见 [docs/configuration.zh-CN.md](docs/configuration.zh-CN.md#agent-cli产品自带的命令行工具)
 - **精确 runtime 匹配** —— 构建时使用当前安装的精确 Racket CS 版本，不会静默退回相邻版本
 - **明确的生态扩展路径** —— 新项目的 Agent 指南和 `inspect --json` 会说明何时选择 Racket 包、原生宿主 API、FFI、外部 CLI 或隔离 sidecar，并列出每种选择必须完成的安全与发布检查
 
