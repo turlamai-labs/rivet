@@ -225,6 +225,25 @@ activation 收件箱同一种形状。脚手架自己从不派发后端调用：
 ——再把接受的条目转发给产品自己的 typed Racket RPC。拖放一个文件不得隐式打开它：
 脚手架只记录并在状态栏点名这次接收。
 
+## 自定义字体
+
+产品的品牌字体走现有的 `resources` 声明——把项目的 `fonts/` 目录加进列表——每个生成的
+宿主都会在启动时进程作用域注册它们：不为其他应用安装任何东西，目录缺失或为空则注册零
+个字体。扫描只注册三种桌面内嵌扩展名 `.ttf`、`.otf`、`.ttc`，按文件名顺序注册，
+家族在所有平台上确定可用。
+
+文本如何解析家族按平台而定：
+
+| 平台 | 注册 | 使用家族 |
+| --- | --- | --- |
+| Windows | `AddFontResourceExW` + `FR_PRIVATE`（GDI 栈） | XAML 文本引用文件：`FontFamily("ms-appx:///app/fonts/<file>#<Family Name>")` —— WinUI 3 在 unpackaged 应用中把 `ms-appx` 解析到可执行文件目录（它自家生成的 `App.xaml.g.h` 硬编码这个 provider），而 DirectWrite 不枚举私有字体 |
+| macOS | `CTFontManagerRegisterFontsForURL` + `.process`（CoreText） | `Font.custom("<Family Name>")` / AppKit 家族名——进程内像系统字体一样可用 |
+| Linux | fontconfig 每配置 app 字体（`FcConfigAppFontAddFile`；经 `dlopen` 解析，无构建期头文件依赖） | GTK 部件与 CSS `font-family: "<Family Name>"`，经 Pango |
+
+Windows 需要区分：GDI 注册覆盖菜单、原生弹层与 GDI/Win2D 绘制，而 XAML 的
+`FontFamily("Name")` 走 DirectWrite 系统集合（不枚举私有字体）——所以 XAML 用上面的
+文件引用形式。
+
 ## 应用数据目录
 
 资源是只读的，随应用一起发布。可变的用户数据——文档、偏好、缓存、数据库——由产品在运行时写入，Rivet 有意不提供相关 API：位置遵循各平台约定，并保持在产品控制之下。

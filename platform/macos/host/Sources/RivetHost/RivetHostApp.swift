@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 import RivetEmbedding
 import RivetRuntime
 import RivetSystem
@@ -46,6 +47,31 @@ enum OrderlySignalHandling {
         orderlySignalWriteFD = pipeFDs?.write ?? -1
         signal(SIGTERM, handleOrderlyTerminationSignal)
     }
+}
+
+/// Registers the product's bundled brand fonts process-scoped
+/// (CTFontManagerRegisterFontsForURL with .process): the family names then
+/// resolve in SwiftUI and AppKit text for this process only — nothing is
+/// installed for other applications. A missing directory registers zero.
+private func registerAppFonts() -> Int {
+    let fontsURL = Bundle.main.resourceURL?
+        .appendingPathComponent("app/fonts", isDirectory: true)
+    guard let fontsURL,
+          let files = try? FileManager.default
+              .contentsOfDirectory(at: fontsURL, includingPropertiesForKeys: nil)
+    else { return 0 }
+    let extensions: Set<String> = ["ttf", "otf", "ttc"]
+    let fonts = files
+        .filter { extensions.contains($0.pathExtension.lowercased()) }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    var registered = 0
+    for font in fonts {
+        var error: Unmanaged<CFError>?
+        if (CTFontManagerRegisterFontsForURL(font as CFURL, .process, &error)) {
+            registered += 1
+        }
+    }
+    return registered
 }
 
 @main
@@ -175,6 +201,10 @@ final class AppModel: ObservableObject {
 
     func start() {
         guard backend == nil else { return }
+        // A product's brand fonts ship under app/fonts and register
+        // process-scoped at startup (a missing directory registers zero):
+        // SwiftUI then uses the family names like system fonts.
+        _ = registerAppFonts()
 
         do {
             let config = try EmbeddedRacketConfiguration.resolvedDefault(

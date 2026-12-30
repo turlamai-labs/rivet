@@ -23,6 +23,7 @@ set(RIVET_LINUX_PLATFORM_SOURCES
   "${RIVET_ROOT}/platform/linux/system/system_services_internal.cpp"
   "${RIVET_ROOT}/platform/linux/system/tray.cpp"
   "${RIVET_ROOT}/platform/linux/system/window_state.cpp"
+  "${RIVET_ROOT}/platform/linux/system/app_fonts.cpp"
   "${RIVET_ROOT}/platform/linux/theme/theme.cpp"
   "${RIVET_ROOT}/platform/linux/update/update_handoff.cpp"
   "${RIVET_ROOT}/runtime/src/chart_batch.cpp"

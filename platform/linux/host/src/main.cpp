@@ -21,6 +21,7 @@
 #include "system_services.hpp"
 #include "window_state.hpp"
 #include "activation_inbox.hpp"
+#include "app_fonts.hpp"
 #include "theme.hpp"
 
 namespace {
@@ -328,6 +329,10 @@ void on_activate(GtkApplication* app, gpointer) {
   // Plain GTK4 can receive a portal color scheme that disagrees with the
   // selected theme-name variant. Pin both before creating widgets so native
   // controls and application CSS cannot render on opposite palettes.
+  // A product's brand fonts ship under app/fonts and register per-config
+  // at startup (a missing directory registers zero): Pango then resolves
+  // the family names like system fonts, for this process only.
+  (void)rivet::system::register_app_fonts();
   (void)rivet::linux_ui::ApplyTheme();
 
   auto* window = gtk_application_window_new(app);

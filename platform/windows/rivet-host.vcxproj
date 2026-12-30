@@ -113,6 +113,8 @@
     <ClInclude Include="$(RIVET_ROOT)\platform\windows\system\system_services.hpp" />
     <ClInclude Include="$(RIVET_ROOT)\platform\windows\update\update_handoff.hpp" />
     <ClInclude Include="$(RIVET_ROOT)\platform\windows\system\window_state.hpp" />
+    <ClInclude Include="$(RIVET_ROOT)\platform\windows\system\app_fonts.hpp" />
+    <ClInclude Include="$(RIVET_ROOT)\runtime\include\rivet\app_fonts.hpp" />
     <ClInclude Include="$(RIVET_ROOT)\runtime\include\rivet\protocol.hpp" />
     <ClInclude Include="$(RIVET_ROOT)\runtime\include\rivet\file_drop.hpp" />
   </ItemGroup>
