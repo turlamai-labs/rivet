@@ -12,6 +12,9 @@
 #include <stdexcept>
 
 #include <winrt/Microsoft.UI.Windowing.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Storage.h>
 
 namespace winrt::RivetHost::implementation {
 namespace {
