@@ -302,10 +302,12 @@ void on_activate(GtkApplication* app, gpointer) {
   };
   g_action_map_add_action_entries(G_ACTION_MAP(app), app_actions,
                                   G_N_ELEMENTS(app_actions), nullptr);
-  gtk_application_set_accels_for_action(
-      app, "app.about", (const char*[]){"F1", nullptr});
-  gtk_application_set_accels_for_action(
-      app, "app.quit", (const char*[]){"<Control>Q", nullptr});
+  // Accel tables are plain arrays: a C99 compound literal is not valid
+  // C++ and gcc rejects taking the address of its temporary.
+  const char* about_accels[] = {"F1", nullptr};
+  gtk_application_set_accels_for_action(app, "app.about", about_accels);
+  const char* quit_accels[] = {"<Control>Q", nullptr};
+  gtk_application_set_accels_for_action(app, "app.quit", quit_accels);
   auto* help_section = g_menu_new();
   g_menu_append(help_section, "_About", "app.about");
   auto* menu_model = g_menu_new();
