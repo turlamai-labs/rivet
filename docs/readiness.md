@@ -50,7 +50,7 @@ Shipped.
 | System notifications | **Partial** | Windows balloon, `UNUserNotificationCenter`, D-Bus | No macOS delegate (foreground posts suppressed), no click/action routing, no permission/delivery status |
 | File and folder dialogs | Shipped | Platform adapters | Default directory, message text, and macOS "allow other types" polish |
 | Clipboard | **Partial** | Text-only adapters | No HTML/RTF/image/file-list; document the limit or extend |
-| Drag and drop | **Missing** | No `IDropTarget`/`NSDragging`/`GtkDropTarget` | File-drop helpers plus a doc recipe |
+| Drag and drop | **Partial** | File drops land in a bounded native inbox in every host: portable `rivet::DropInbox` (WinUI `AllowDrop` root grid + `StorageItems`, GTK window-wide `GtkDropTarget`/`GDK_TYPE_FILE_LIST`), SwiftUI `AppModel.droppedFiles` behind `.dropDestination`; product recipe documented (EN+ZH) | Drag-out (source side), custom MIME/data types, file-type filtering, and in-Racket drop events remain |
 | URL schemes and file associations | **Partial** | Windows MSI + macOS `Info.plist` registration | Linux emits no `MimeType`/`x-scheme-handler`; Windows per-machine MSI registration uses HKLM; exact installed ShellExecute URL/file acceptance still requires native proof |
 | Activation delivery into app code | **Partial** | macOS `RivetActivationRouter` buffers deferred URL/file activations; generated SwiftUI host receives opens directly into bounded `AppModel.activatedURLs`; WinUI 3 generated/Taskboard hosts now capture Windows `ActivationArguments()` in a bounded native inbox at process launch (AppInstance second-instance forwarding is covered by packaged and MSI-installed EXE command-line tests; shell URL/file associations and typed Racket RPC remain unverified); GTK4 generated/Taskboard hosts now receive first/second launch arguments into a bounded native `ActivationInbox` (session bus required for remote forwarding) | Wire the product-owned typed Racket activation contract across all three hosts; add actual packaged acceptance coverage |
 | Single instance | **Partial** | Linux lease + argument forwarding; macOS persistent Application Support lease with legacy Caches compatibility and Swift regression tests | Windows/macOS forwarding and generated scaffold lease acquisition remain missing |
@@ -292,8 +292,9 @@ Completed in this pass, with tests and both language paths where public:
 3. **Crash capture, native remainder** — macOS has no fatal-signal hook,
    Windows writes no dump, and Linux does not restart. The Racket reporter,
    rotating sink and support bundle are done.
-4. **Menus, notifications, drag-and-drop, fonts, printing, power/sleep** —
-   native helpers with a documented recipe, not a shared UI DSL.
+4. **Notifications, fonts, printing, power/sleep** — native helpers with
+   a documented recipe, not a shared UI DSL. Menus (the About/Quit
+   baseline) and drag-and-drop file drops are done.
 5. **Cooperative RPC cancellation** — handler-visible check, cleanup window,
    and a real long-running consumer.
 6. **Reproducible framework archives** and **dependency advisory scanning**.

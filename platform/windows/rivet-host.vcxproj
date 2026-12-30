@@ -114,6 +114,7 @@
     <ClInclude Include="$(RIVET_ROOT)\platform\windows\update\update_handoff.hpp" />
     <ClInclude Include="$(RIVET_ROOT)\platform\windows\system\window_state.hpp" />
     <ClInclude Include="$(RIVET_ROOT)\runtime\include\rivet\protocol.hpp" />
+    <ClInclude Include="$(RIVET_ROOT)\runtime\include\rivet\file_drop.hpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

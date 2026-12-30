@@ -5,6 +5,7 @@
 #include "system_services.hpp"
 #include "activation_inbox.hpp"
 #include "winui_window.hpp"
+#include "rivet/file_drop.hpp"
 #include "rivet/state_key.hpp"
 #include "rivet/state_event_relay.hpp"
 
@@ -42,6 +43,18 @@ struct MainWindow : MainWindowT<MainWindow> {
   void About_Click(winrt::Windows::Foundation::IInspectable const& sender,
                    Microsoft::UI::Xaml::RoutedEventArgs const& args);
 
+  // Drag-and-drop: DragOver must promise the copy operation or WinUI
+  // never raises Drop on the root grid.
+  void RootGrid_DragOver(winrt::Windows::Foundation::IInspectable const& sender,
+                         Microsoft::UI::Xaml::DragEventArgs const& args);
+  void RootGrid_Drop(winrt::Windows::Foundation::IInspectable const& sender,
+                     Microsoft::UI::Xaml::DragEventArgs const& args);
+  // Hands the recorded drop paths to product-owned validation and typed
+  // dispatch; draining is explicit and never implicit backend RPC.
+  [[nodiscard]] std::vector<std::string> TakeDroppedFiles() {
+    return drop_inbox_.take();
+  }
+
  private:
   winrt::fire_and_forget InitializeBackendAsync();
   void IncrementAsync();
@@ -51,9 +64,15 @@ struct MainWindow : MainWindowT<MainWindow> {
   void RequestCounter(std::optional<std::int64_t> next);
   void SetReadyUi();
   void SetErrorUi(std::string const& message);
+  void SetDropUi(std::vector<std::string> const& paths);
+  winrt::fire_and_forget DropItemsAsync(
+      Microsoft::UI::Xaml::DragEventArgs const& event_args);
 
   std::shared_ptr<rivet::windows::Backend> backend_;
   rivet::system::ActivationInbox activations_;
+  // UI-thread-owned native drop inbox, activation-shaped: the scaffold
+  // records dropped files here without dispatching anything.
+  rivet::DropInbox drop_inbox_;
   rivet::StateProjection projection_;
   const rivet::StateKey<std::int64_t> counter_key_ =
       rivet::primitive_state_key<std::int64_t>("counter");

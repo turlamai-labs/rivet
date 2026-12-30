@@ -207,6 +207,24 @@ Linux 上 Wayland 的窗口位置由 compositor 决定，因此 GTK 宿主只恢
 恢复与保存调用（窗口创建后的 `restore_window_state` / 关闭时的 `save_window_state`）
 添加同样的行为。
 
+## 文件拖放
+
+生成的宿主接受用户拖到窗口上的文件，并记录在一个有界的原生收件箱里——与命令行
+activation 收件箱同一种形状。脚手架自己从不派发后端调用：接受拖放只是记录，
+由产品逻辑决定如何处理。
+
+| 平台 | 接受面 | 记录 |
+| --- | --- | --- |
+| Windows | 根网格 `AllowDrop`，copy 操作，`StorageItems` | `MainWindow::TakeDroppedFiles()` |
+| macOS | 窗口内容上的 `.dropDestination(for: URL.self)` | `AppModel.droppedFiles` |
+| Linux | 覆盖窗口的 `GtkDropTarget`（`GDK_TYPE_FILE_LIST`，copy） | `drop_inbox` 成员 |
+
+每条记录是一个 UTF-8 文件路径。空路径或超长路径整项拒绝——绝不从多字节字符中间
+截断；收件箱满时丢最旧的一项，而不是丢最新的拖放。产品侧的配方：后端就绪后取出
+（drain）收件箱，逐条校验路径——用户什么都能拖进来，未检查前每条都当不可信输入
+——再把接受的条目转发给产品自己的 typed Racket RPC。拖放一个文件不得隐式打开它：
+脚手架只记录并在状态栏点名这次接收。
+
 ## 应用数据目录
 
 资源是只读的，随应用一起发布。可变的用户数据——文档、偏好、缓存、数据库——由产品在运行时写入，Rivet 有意不提供相关 API：位置遵循各平台约定，并保持在产品控制之下。

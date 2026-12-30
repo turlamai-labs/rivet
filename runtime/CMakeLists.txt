@@ -106,6 +106,14 @@ if(RIVET_BUILD_TESTS)
   rivet_enable_test_assertions(rivet_window_state_test)
   add_test(NAME rivet_window_state_test COMMAND rivet_window_state_test)
 
+  # Header-only: the bounded drop inbox that every host template records
+  # file drops into, exercised on every native CI host.
+  add_executable(rivet_file_drop_test tests/file_drop_test.cpp)
+  target_include_directories(rivet_file_drop_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(rivet_file_drop_test PRIVATE cxx_std_17)
+  rivet_enable_test_assertions(rivet_file_drop_test)
+  add_test(NAME rivet_file_drop_test COMMAND rivet_file_drop_test)
+
   add_executable(rivet_protocol_property_test tests/protocol_property_test.cpp)
   target_link_libraries(rivet_protocol_property_test PRIVATE rivet_protocol)
   target_compile_features(rivet_protocol_property_test PRIVATE cxx_std_17)

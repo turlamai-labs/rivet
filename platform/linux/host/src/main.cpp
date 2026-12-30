@@ -17,6 +17,7 @@
 #include "rpc_bridge.hpp"
 #include "state_scheduler.hpp"
 #include "rivet/state_key.hpp"
+#include "rivet/file_drop.hpp"
 #include "system_services.hpp"
 #include "window_state.hpp"
 #include "activation_inbox.hpp"
@@ -40,6 +41,10 @@ struct AppState {
   // Main-context-only; product logic chooses which pending URL/file opens
   // to validate and forward to typed Racket RPCs after backend readiness.
   rivet::system::ActivationInbox activations;
+  // Main-context-only, activation-shaped: files the user drops onto the
+  // window. Product logic drains it and owns the validation and typed
+  // forwarding; a drop never dispatches a backend call by itself.
+  rivet::DropInbox drop_inbox;
   std::int64_t count_value{0};
   rivet::StateProjection projection;
   std::shared_ptr<rivet::StateEventRelay> state_relay;
@@ -260,6 +265,40 @@ void on_app_quit(GSimpleAction*, GVariant*, gpointer) {
   gtk_window_close(g_state.window);
 }
 
+// Files the user drops onto the window are recorded in the bounded native
+// drop inbox — an activation-shaped input: the scaffold records and names
+// the receipt in the status line, product logic drains the inbox and
+// forwards validated items to its own typed Racket RPC. Nothing here ever
+// dispatches a backend call by itself.
+gboolean on_window_drop(GtkDropTarget* target, gdouble, gdouble, GdkDrag*,
+                        gpointer) {
+  auto const* value = gtk_drop_target_get_value(target);
+  if (value == nullptr) return FALSE;
+  auto const* list =
+      static_cast<GdkFileList const*>(g_value_get_boxed(value));
+  if (list == nullptr) return FALSE;
+  std::size_t received = 0;
+  std::string names;
+  for (auto* node = gdk_file_list_get_files(list); node != nullptr;
+       node = node->next) {
+    auto* file = static_cast<GFile*>(node->data);
+    auto* path = g_file_get_path(file);
+    if (path == nullptr) continue;  // non-native file: no path to record
+    g_state.drop_inbox.push(path);
+    if (received < 3) {
+      if (!names.empty()) names += ", ";
+      names += path;
+    }
+    g_free(path);
+    ++received;
+  }
+  if (received > 0) {
+    g_state.set_status("Received " + std::to_string(received) +
+                       " file(s): " + names);
+  }
+  return TRUE;  // the drop is accepted, not rejected
+}
+
 void on_increment_clicked(GtkButton*, gpointer) {
   if (g_state.api == nullptr || g_state.state_stream_lost ||
       g_state.projection.activity("counter").has_value()) return;
@@ -356,6 +395,12 @@ void on_activate(GtkApplication* app, gpointer) {
   g_state.window = GTK_WINDOW(window);
   g_signal_connect(window, "close-request", G_CALLBACK(on_close_request),
                    nullptr);
+  // The whole window accepts file drops; GTK shows the copy cursor from
+  // the target's declared action.
+  auto* drop_target =
+      gtk_drop_target_new(GDK_TYPE_FILE_LIST, GDK_ACTION_COPY);
+  g_signal_connect(drop_target, "drop", G_CALLBACK(on_window_drop), nullptr);
+  gtk_widget_add_controller(window, GTK_EVENT_CONTROLLER(drop_target));
   g_signal_connect(increment, "clicked", G_CALLBACK(on_increment_clicked),
                    nullptr);
 

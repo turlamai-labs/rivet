@@ -79,6 +79,15 @@ struct RivetHostApp: App {
                 // backend has not started. Avoid requiring a newer RivetSystem
                 // router ABI from an already-installed package version.
                 .onOpenURL { url in model.receiveActivatedURLs([url]) }
+                // Files the user drops onto the window land in the native
+                // model first — an activation-shaped input like the URLs
+                // above: the scaffold keeps the record bounded, a product
+                // owns which items to validate and forward to its own
+                // typed Racket RPC.
+                .dropDestination(for: URL.self) { urls, _ in
+                    model.receiveDroppedFiles(urls)
+                    return true
+                }
                 .sheet(isPresented: $model.showAbout) { AboutPanel() }
         }
         .commands {
@@ -138,6 +147,30 @@ final class AppModel: ObservableObject {
         if overflow > 0 {
             activatedURLs.removeFirst(overflow)
         }
+    }
+
+    // Files the user drops onto the window land here first — an
+    // activation-shaped input like the URLs above: the scaffold keeps the
+    // record bounded, a product owns validation and typed forwarding.
+    @Published private(set) var droppedFiles: [URL] = []
+
+    private static let nativeDropLimit = 64
+
+    func receiveDroppedFiles(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        droppedFiles.append(contentsOf: urls)
+        let overflow = droppedFiles.count - Self.nativeDropLimit
+        if overflow > 0 {
+            droppedFiles.removeFirst(overflow)
+        }
+        status = dropSummary(urls)
+    }
+
+    private func dropSummary(_ urls: [URL]) -> String {
+        let names = urls.prefix(3).map(\.lastPathComponent)
+            .joined(separator: ", ")
+        let suffix = urls.count > 3 ? "…" : ""
+        return "Received \(urls.count) file(s): \(names)\(suffix)"
     }
 
     func start() {
