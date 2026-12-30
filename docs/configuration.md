@@ -250,6 +250,74 @@ launcher and its runtime are shipped, not the project's source tree. Read
 shared data through the product's data-directory resolver (see below) or
 ship it in `resources`.
 
+## Window state
+
+A generated host restores the window geometry the user left behind —
+position, size, and the maximized flag — and saves it again on close, so a
+desktop product reopens where it was. This is native-host behavior: it
+runs before the backend boots and keeps no state in the Racket side.
+
+| Platform | What persists | Where |
+| --- | --- | --- |
+| Windows | position, size, maximized (normal rectangle) | `<Roaming AppData>\<identifier>\window-state.json` |
+| macOS | position, size | AppKit window autosave in user defaults |
+| Linux | size, maximized | `$XDG_STATE_HOME/<identifier>/window-state.json` |
+
+On Linux the compositor owns the window position under Wayland, so the
+GTK host restores the size and the maximized flag and never guesses a
+position. The Windows and Linux files share one closed schema
+(`x`, `y`, `width`, `height`, `maximized`); a corrupt or unknown document
+restores nothing. An existing project adds the same behavior by copying
+the restore and save calls from the current host templates
+(`restore_window_state` / `save_window_state` after the window is created
+and on close).
+
+## File drops
+
+A generated host accepts files the user drops onto its window and records
+them in a bounded native inbox — the same shape as the command-line
+activation inbox. The scaffold never dispatches a backend call on its own:
+accepting a drop records the item, and product logic decides what to do
+with it.
+
+| Platform | Surface | Record |
+| --- | --- | --- |
+| Windows | root grid `AllowDrop`, copy operation, `StorageItems` | `MainWindow::TakeDroppedFiles()` |
+| macOS | `.dropDestination(for: URL.self)` on the window content | `AppModel.droppedFiles` |
+| Linux | window-wide `GtkDropTarget` (`GDK_TYPE_FILE_LIST`, copy) | the `drop_inbox` member |
+
+Each record is a UTF-8 file path. An empty or oversize path is rejected
+whole — never truncated mid-character — and a full inbox drops the oldest
+item, not the newest drop. The recipe for a product: after the backend is
+ready, drain the inbox, validate each path — the user can drop anything,
+so treat every item as untrusted input until checked — and forward the
+accepted ones to the product's own typed Racket RPC. Dropping a file must
+not implicitly open it: the scaffold only records the receipt and names
+it in the status line.
+
+## Custom fonts
+
+A product's brand fonts ship through the existing `resources` declaration —
+add the project's `fonts/` directory to the list — and every generated host
+registers them at startup, process-scoped: nothing is installed for other
+applications, and a missing or empty directory registers zero fonts. The
+scan registers exactly the three desktop-embedded extensions, `.ttf`,
+`.otf`, and `.ttc`, in filename order, so the families are available
+deterministically on every platform.
+
+How text resolves the families is per platform:
+
+| Platform | Registration | Using the family |
+| --- | --- | --- |
+| Windows | `AddFontResourceExW` with `FR_PRIVATE` (GDI stack) | XAML text references the file: `FontFamily("ms-appx:///app/fonts/<file>#<Family Name>")` — WinUI 3 resolves `ms-appx` against the executable's directory for unpackaged apps (its own generated `App.xaml.g.h` hard-codes this provider), and DirectWrite does not enumerate private fonts |
+| macOS | `CTFontManagerRegisterFontsForURL` with `.process` (CoreText) | `Font.custom("<Family Name>")` / AppKit family name — the process sees them like system fonts |
+| Linux | fontconfig per-config app fonts (`FcConfigAppFontAddFile`; resolved with `dlopen`, no build-time header dependency) | GTK widgets and CSS `font-family: "<Family Name>"` through Pango |
+
+Windows needs the distinction: the GDI registration covers menus, native
+popups, and GDI/Win2D drawing, while XAML `FontFamily("Name")` resolves
+through DirectWrite's system collection, which does not enumerate private
+fonts — hence the file-reference form above.
+
 ## Application data directories
 
 Resources are read-only and ship with the application. Mutable user data —

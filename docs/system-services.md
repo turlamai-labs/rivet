@@ -130,3 +130,39 @@ The Linux integration binary self-checks the adapter (`RivetIntegration --system
 `make-settings-store` returns an opaque handle that reads a JSON object and writes updates through an atomic replacement under a shared in-process semaphore and operating-system file lock. Operations refresh inside the transaction, so multiple handles and cooperating processes do not overwrite one another from stale caches. Snapshots and stored JSON trees are deeply immutable; callers cannot mutate cached state around synchronization. The persistent empty `.lock` sibling carries no transaction state. Use `settings-ref`, `settings-set!`, `settings-remove!`, and `settings-snapshot`. The application chooses the path, normally its platform Application Support/AppData directory (on Linux, a file under the XDG state or config directories). Secrets do not belong in settings; use secure storage.
 
 `rivet-log` emits structured records to `current-rivet-log-sink`; `make-rotating-log-sink` is an optional bounded JSONL file sink with size rotation and private permissions, and `make-crash-file-reporter` turns uncaught Racket exceptions into the same bounded record. `call-with-crash-reporting` records an escaping Racket exception and invokes `current-rivet-crash-reporter` before re-raising it. Native fatal hooks are deliberately minimal: crash handlers must avoid allocations and network access, then let a helper submit the report on the next launch.
+
+## Window geometry persistence
+
+The generated hosts persist the window geometry across launches. The
+WinUI host saves the normal rectangle (`GetWindowPlacement`'s
+`rcNormalPosition`) and the maximized flag, restoring both with
+`SetWindowPlacement` before the window is shown. The GTK host saves the
+last unmaximized size and the maximized flag on the window's close
+request and restores them at activation — position stays with the
+compositor under Wayland. The SwiftUI host lets AppKit's
+`frameAutosaveName` persist the frame in user defaults. The Windows and
+Linux documents share the closed `rivet::window_state` schema under
+`<roaming AppData | $XDG_STATE_HOME>/<identifier>/window-state.json`;
+an unparseable document restores nothing.
+
+## Sleep and wake
+
+The system tells a windowed product when it is about to suspend and when
+it resumed, and every platform routes that through one helper with the
+same shape: a `void(bool sleeping)` handler — true means save state and
+pause work now, false means the system woke.
+
+| Platform | Surface | Threading |
+| --- | --- | --- |
+| Windows | `rivet::system::PowerEvents` — `WM_POWERBROADCAST` on a message-only window (`PBT_APMSUSPEND`, `PBT_APMRESUMECRITICAL`/`PBT_APMRESUMEAUTOMATIC`) | create, set the handler, and destroy on one thread; the handler runs on that thread, which must pump messages |
+| macOS | `RivetPowerEvents` — `NSWorkspace.willSleepNotification` / `didWakeNotification` on the main queue | the handler runs on the main thread |
+| Linux | `rivet::system::PowerEvents` — logind's `PrepareForSleep` on the system bus (`org.freedesktop.login1.Manager`) | the handler is dispatched on the default main context, like the activation inbox and the state relay |
+
+A recipe for a product: keep the helper alive for the process lifetime,
+save the in-memory state in the sleeping pass, and re-arm polling or
+timers in the wake pass. Treat a broadcast as advisory — pause work, do
+not start it — because the OS gives no ordering guarantee between
+notifications and other processes' state. The WinUI host funnels OS
+session end (logoff/shutdown) through the same orderly backend stop as
+the window close; the sleep/wake helpers here are for suspension, which
+does not end the process.
