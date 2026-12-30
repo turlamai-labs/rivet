@@ -59,6 +59,14 @@ struct RivetHostApp: App {
             ContentView()
                 .environmentObject(model)
                 .frame(minWidth: 520, minHeight: 360)
+                // AppKit persists the window frame under this autosave
+                // name in the user's defaults, so the window reopens where
+                // the user left it. This platform remembers position and
+                // size; on Linux the compositor owns position and the GTK
+                // host restores the size and maximized flag from a state
+                // file. SwiftUI has no frameAutosaveName modifier, so the
+                // background representable reaches the NSWindow once.
+                .background(WindowFrameAutosaver(name: "RivetHostMainWindow"))
                 .task {
                     OrderlySignalHandling.install()
                     model.start()
@@ -71,6 +79,25 @@ struct RivetHostApp: App {
                 // backend has not started. Avoid requiring a newer RivetSystem
                 // router ABI from an already-installed package version.
                 .onOpenURL { url in model.receiveActivatedURLs([url]) }
+                // Files the user drops onto the window land in the native
+                // model first — an activation-shaped input like the URLs
+                // above: the scaffold keeps the record bounded, a product
+                // owns which items to validate and forward to its own
+                // typed Racket RPC.
+                .dropDestination(for: URL.self) { urls, _ in
+                    model.receiveDroppedFiles(urls)
+                    return true
+                }
+                .sheet(isPresented: $model.showAbout) { AboutPanel() }
+        }
+        .commands {
+            // Replace the stock About item with one that shows the identity
+            // the packager pinned into the generated backend header.
+            CommandGroup(replacing: .appInfo) {
+                Button("About \(RivetGeneratedConfig.displayName)") {
+                    model.showAbout = true
+                }
+            }
         }
     }
 }
@@ -100,6 +127,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 final class AppModel: ObservableObject {
     @Published var status = "Starting embedded Racket CS…"
+    @Published var showAbout = false
     @Published var count: Int64 = 0
     @Published var ready = false
 
@@ -119,6 +147,30 @@ final class AppModel: ObservableObject {
         if overflow > 0 {
             activatedURLs.removeFirst(overflow)
         }
+    }
+
+    // Files the user drops onto the window land here first — an
+    // activation-shaped input like the URLs above: the scaffold keeps the
+    // record bounded, a product owns validation and typed forwarding.
+    @Published private(set) var droppedFiles: [URL] = []
+
+    private static let nativeDropLimit = 64
+
+    func receiveDroppedFiles(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        droppedFiles.append(contentsOf: urls)
+        let overflow = droppedFiles.count - Self.nativeDropLimit
+        if overflow > 0 {
+            droppedFiles.removeFirst(overflow)
+        }
+        status = dropSummary(urls)
+    }
+
+    private func dropSummary(_ urls: [URL]) -> String {
+        let names = urls.prefix(3).map(\.lastPathComponent)
+            .joined(separator: ", ")
+        let suffix = urls.count > 3 ? "…" : ""
+        return "Received \(urls.count) file(s): \(names)\(suffix)"
     }
 
     func start() {
@@ -175,4 +227,46 @@ final class AppModel: ObservableObject {
         }
     }
 
+}
+
+/// The About surface: identity pinned at build time, never read from the
+/// running machine.
+private struct AboutPanel: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(RivetGeneratedConfig.displayName)
+                .font(.title2)
+                .bold()
+            Text("Version \(RivetGeneratedConfig.version) (build \(RivetGeneratedConfig.build))")
+            Text("Channel: \(RivetGeneratedConfig.releaseChannel)")
+                .font(.footnote)
+            Text(RivetGeneratedConfig.identifier)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text("Rivet application host \u{2014} Racket + SwiftUI")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .padding(24)
+        .frame(minWidth: 280, minHeight: 160)
+    }
+}
+
+/// Applies AppKit's frame autosave to the enclosing NSWindow exactly once.
+/// SwiftUI offers no direct modifier; a background representable is the
+/// supported bridge. A name collision (another window already using it)
+/// makes setFrameAutosaveName fail and the window keeps SwiftUI's frame.
+private struct WindowFrameAutosaver: NSViewRepresentable {
+  let name: String
+
+  func makeNSView(context: Context) -> NSView {
+    let view = NSView()
+    DispatchQueue.main.async {
+      guard let window = view.window else { return }
+      _ = window.setFrameAutosaveName(name)
+    }
+    return view
+  }
+
+  func updateNSView(_ nsView: NSView, context: Context) {}
 }

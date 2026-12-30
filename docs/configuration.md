@@ -250,6 +250,51 @@ launcher and its runtime are shipped, not the project's source tree. Read
 shared data through the product's data-directory resolver (see below) or
 ship it in `resources`.
 
+## Window state
+
+A generated host restores the window geometry the user left behind —
+position, size, and the maximized flag — and saves it again on close, so a
+desktop product reopens where it was. This is native-host behavior: it
+runs before the backend boots and keeps no state in the Racket side.
+
+| Platform | What persists | Where |
+| --- | --- | --- |
+| Windows | position, size, maximized (normal rectangle) | `<Roaming AppData>\<identifier>\window-state.json` |
+| macOS | position, size | AppKit window autosave in user defaults |
+| Linux | size, maximized | `$XDG_STATE_HOME/<identifier>/window-state.json` |
+
+On Linux the compositor owns the window position under Wayland, so the
+GTK host restores the size and the maximized flag and never guesses a
+position. The Windows and Linux files share one closed schema
+(`x`, `y`, `width`, `height`, `maximized`); a corrupt or unknown document
+restores nothing. An existing project adds the same behavior by copying
+the restore and save calls from the current host templates
+(`restore_window_state` / `save_window_state` after the window is created
+and on close).
+
+## File drops
+
+A generated host accepts files the user drops onto its window and records
+them in a bounded native inbox — the same shape as the command-line
+activation inbox. The scaffold never dispatches a backend call on its own:
+accepting a drop records the item, and product logic decides what to do
+with it.
+
+| Platform | Surface | Record |
+| --- | --- | --- |
+| Windows | root grid `AllowDrop`, copy operation, `StorageItems` | `MainWindow::TakeDroppedFiles()` |
+| macOS | `.dropDestination(for: URL.self)` on the window content | `AppModel.droppedFiles` |
+| Linux | window-wide `GtkDropTarget` (`GDK_TYPE_FILE_LIST`, copy) | the `drop_inbox` member |
+
+Each record is a UTF-8 file path. An empty or oversize path is rejected
+whole — never truncated mid-character — and a full inbox drops the oldest
+item, not the newest drop. The recipe for a product: after the backend is
+ready, drain the inbox, validate each path — the user can drop anything,
+so treat every item as untrusted input until checked — and forward the
+accepted ones to the product's own typed Racket RPC. Dropping a file must
+not implicitly open it: the scaffold only records the receipt and names
+it in the status line.
+
 ## Application data directories
 
 Resources are read-only and ship with the application. Mutable user data —

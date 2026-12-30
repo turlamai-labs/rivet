@@ -5,11 +5,16 @@
 #endif
 #include "GeneratedBackend.hpp"
 #include "state_scheduler.hpp"
+#include "winui_window.hpp"
+#include "window_state.hpp"
 
 #include <cstdint>
 #include <stdexcept>
 
 #include <winrt/Microsoft.UI.Windowing.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Storage.h>
 
 namespace winrt::RivetHost::implementation {
 namespace {
@@ -80,11 +85,19 @@ MainWindow::MainWindow(std::vector<std::wstring> initial_activations) {
   // on its own thread, so it only touches the thread-safe stop() — never
   // XAML state.
   Closed([this](auto const&, auto const&) {
+    // The window geometry outlives this close: save it first, before the
+    // orderly backend stop can spend the window's remaining lifetime.
+    rivet::system::save_window_state(
+        rivet::system::NativeWindowHandle(*this), rivet_app::kIdentifier);
     closed_ = true;
     if (state_relay_) state_relay_->close();
     projection_.reset();
     StopBackendOrderly();
   });
+  // Restore the last normal-state placement before the window is shown: a
+  // first launch or a corrupt state file falls back to the OS placement.
+  (void)rivet::system::restore_window_state(
+      rivet::system::NativeWindowHandle(*this), rivet_app::kIdentifier);
   try {
     rivet::system::InstallShutdownHook([this] { StopBackendOrderly(); });
   } catch (std::exception const&) {
@@ -141,6 +154,111 @@ void MainWindow::Increment_Click(
     winrt::Windows::Foundation::IInspectable const&,
     Microsoft::UI::Xaml::RoutedEventArgs const&) {
   IncrementAsync();
+}
+
+// File > Exit funnels through the window close path, so the persisted
+// geometry and the orderly backend stop both happen exactly as they do for
+// the title-bar close.
+void MainWindow::Exit_Click(
+    winrt::Windows::Foundation::IInspectable const&,
+    Microsoft::UI::Xaml::RoutedEventArgs const&) {
+  Close();
+}
+
+// Help > About shows the identity the packager pinned into the generated
+// backend header; nothing is read from the running machine.
+void MainWindow::About_Click(
+    winrt::Windows::Foundation::IInspectable const&,
+    Microsoft::UI::Xaml::RoutedEventArgs const&) {
+  using namespace winrt::Microsoft::UI::Xaml::Controls;
+  using winrt::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBase;
+
+  TextBlock body;
+  body.Text(winrt::hstring(
+      std::wstring(L"Version ") + winrt::to_hstring(rivet_app::kVersion) +
+      L" (build " + std::to_wstring(rivet_app::kBuild) + L")\n" +
+      L"Channel: " + winrt::to_hstring(rivet_app::kReleaseChannel) +
+      L"\n" + winrt::to_hstring(rivet_app::kIdentifier) +
+      L"\n\nRivet application host\nRacket + WinUI 3"));
+
+  ContentDialog dialog;
+  dialog.Title(winrt::box_value(
+      winrt::hstring(std::wstring(L"About ") +
+                     winrt::to_hstring(rivet_app::kDisplayName))));
+  dialog.Content(body);
+  dialog.CloseButtonText(L"OK");
+  dialog.DefaultButton(ContentDialogButton::Close);
+  dialog.XamlRoot(Content().XamlRoot());
+  (void)dialog.ShowAsync();
+}
+
+// DragOver must promise the copy operation or WinUI never raises Drop;
+// the handler is otherwise a no-op.
+void MainWindow::RootGrid_DragOver(
+    winrt::Windows::Foundation::IInspectable const&,
+    Microsoft::UI::Xaml::DragEventArgs const& e) {
+  using winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation;
+  e.AcceptedOperation(DataPackageOperation::Copy);
+}
+
+// Files dropped onto the window are recorded in the bounded native drop
+// inbox — an activation-shaped input: the scaffold records, product logic
+// drains (TakeDroppedFiles) and forwards validated items to its own typed
+// RPC. Nothing here ever dispatches a backend call by itself.
+void MainWindow::RootGrid_Drop(
+    winrt::Windows::Foundation::IInspectable const&,
+    Microsoft::UI::Xaml::DragEventArgs const& e) {
+  (void)DropItemsAsync(e);
+}
+
+winrt::fire_and_forget MainWindow::DropItemsAsync(
+    Microsoft::UI::Xaml::DragEventArgs const& e) {
+  using namespace winrt::Windows::ApplicationModel::DataTransfer;
+  using winrt::Windows::Foundation::Collections::IVectorView;
+  using winrt::Windows::Storage::IStorageItem;
+  e.Handled(true);
+  auto weak = get_weak();
+  std::vector<std::string> paths;
+  try {
+    // GetDataAsync resumes in the calling apartment (this UI thread), so
+    // the inbox below stays on the thread that owns it.
+    auto const data = co_await e.DataView().GetDataAsync(
+        StandardDataFormats::StorageItems());
+    auto const items = data.as<IVectorView<IStorageItem>>();
+    paths.reserve(items.Size());
+    for (auto const& item : items) {
+      paths.push_back(utf8(std::filesystem::path(item.Path())));
+    }
+  } catch (std::exception const&) {
+    // A payload the shell cannot enumerate as storage items is not an
+    // application error: keep the status line as it was.
+    co_return;
+  }
+  if (auto window = weak.get(); window && !window->closed_) {
+    window->SetDropUi(paths);
+    window->drop_inbox_.push_all(std::move(paths));
+  }
+}
+
+// The status bar names the newest drop's files; the inbox keeps the
+// record for product-owned consumption.
+void MainWindow::SetDropUi(std::vector<std::string> const& paths) {
+  if (paths.empty()) return;
+  std::wstring text = L"Received " + std::to_wstring(paths.size()) +
+                      L" file(s): ";
+  std::size_t shown = 0;
+  for (auto const& path : paths) {
+    if (shown == 3) {
+      text += L"…";
+      break;
+    }
+    if (shown != 0) text += L", ";
+    text += winrt::to_hstring(path);
+    ++shown;
+  }
+  StatusBar().Severity(
+      Microsoft::UI::Xaml::Controls::InfoBarSeverity::Informational);
+  StatusBar().Message(winrt::hstring(text));
 }
 
 void MainWindow::AttachStateStream() {
