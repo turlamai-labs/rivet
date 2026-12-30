@@ -77,10 +77,6 @@ MainWindow::MainWindow(std::vector<std::wstring> initial_activations) {
   Title(L"Rivet — Racket + WinUI 3");
   // Only titled windows opt in; absent brand resources keep the native default.
   (void)rivet::system::ApplyAppIcon(*this);
-  // Restore the last normal-state placement before the window is shown: a
-  // first launch or a corrupt state file falls back to the OS placement.
-  (void)rivet::system::restore_window_state(
-      rivet::system::NativeWindowHandle(*this), rivet_app::kIdentifier);
   // Ordinary window close and OS session end (logoff/shutdown) both funnel
   // into the same orderly backend stop. The console-control callback runs
   // on its own thread, so it only touches the thread-safe stop() — never
@@ -95,6 +91,10 @@ MainWindow::MainWindow(std::vector<std::wstring> initial_activations) {
     projection_.reset();
     StopBackendOrderly();
   });
+  // Restore the last normal-state placement before the window is shown: a
+  // first launch or a corrupt state file falls back to the OS placement.
+  (void)rivet::system::restore_window_state(
+      rivet::system::NativeWindowHandle(*this), rivet_app::kIdentifier);
   try {
     rivet::system::InstallShutdownHook([this] { StopBackendOrderly(); });
   } catch (std::exception const&) {
