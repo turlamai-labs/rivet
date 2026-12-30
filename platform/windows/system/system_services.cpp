@@ -547,6 +547,15 @@ std::vector<std::wstring> ActivationArguments() {
   return result;
 }
 
+bool PrintDocument(std::filesystem::path const& document) {
+  // ShellExecuteW returns a value at most 32 on failure; SE_ERR_NOASSOC
+  // (31) is the "no print handler for this type" case, where the product
+  // falls back to opening the document for preview.
+  auto const result = reinterpret_cast<std::intptr_t>(::ShellExecuteW(
+      nullptr, L"print", document.c_str(), nullptr, nullptr, SW_HIDE));
+  return result > 32;
+}
+
 namespace {
 
 std::function<void()> g_shutdown_callback;

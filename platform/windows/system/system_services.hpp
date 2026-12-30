@@ -156,6 +156,12 @@ void InstallShutdownHook(std::function<void()> callback);
 // installer; this helper normalizes the received payload for application code.
 std::vector<std::wstring> ActivationArguments();
 
+// Hands a document to the system's print handler for its file type (the
+// registered PDF reader's print path on a default Windows). Returns false
+// when the type has no print handler or the queue is unreachable — the
+// product then falls back to opening the document for preview.
+[[nodiscard]] bool PrintDocument(std::filesystem::path const& document);
+
 // Cross-platform global-shortcut parity with the Linux XDG-portal adapter
 // and the macOS Carbon adapter: one activation callback carrying the
 // shortcut id, a platform timestamp in milliseconds, and an empty
