@@ -37,5 +37,5 @@
 
 (check-true
  (string-contains? (file->string macos-source)
-                   ".frameAutosaveName(\"RivetHostMainWindow\")")
+                   "WindowFrameAutosaver(name: \"RivetHostMainWindow\")")
  "the generated SwiftUI host must let AppKit persist the window frame")
