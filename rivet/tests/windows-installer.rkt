@@ -321,6 +321,10 @@
 (check-regexp-match #rx"Environment Id=\"RivetCliPath\" Name=\"PATH\"" cli-source
                     "a declared CLI must append its directory to PATH")
 (check-regexp-match
+ #px"Component Id=\"CliPathComponent\" Guid=\"[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\""
+ cli-source
+ "the machine-PATH component carries a stable per-product GUID (a Directory KeyPath cannot use an automatic one)")
+(check-regexp-match
  #rx"Value=\"[[]INSTALLFOLDER[]]Smoke-cli\" Part=\"last\" Action=\"set\" System=\"yes\""
  cli-source
  "the PATH entry is machine-scoped and appended, never a replacement")

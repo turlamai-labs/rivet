@@ -85,8 +85,22 @@
              (string-ref "0123456789abcdef" (remainder byte 16))))))
 
 (define (upgrade-code-for identifier)
+  (stable-guid upgrade-code-namespace identifier))
+
+;; The machine-PATH component's KeyPath is the INSTALLFOLDER directory (the
+;; CLI directory exists exactly when the installation does), so WiX cannot
+;; derive an automatic Guid="*" from a file path; this explicit per-product
+;; GUID keeps the component identity fixed across one product's upgrades
+;; while staying distinct between products.
+(define cli-path-namespace
+  "c3b4d1ef6a5f4b789c3d2e1f0a7b8c99")
+
+(define (cli-path-code-for identifier)
+  (stable-guid cli-path-namespace identifier))
+
+(define (stable-guid namespace identifier)
   (define digest
-    (sha256-bytes (bytes-append (string->bytes/utf-8 upgrade-code-namespace)
+    (sha256-bytes (bytes-append (string->bytes/utf-8 namespace)
                                 (string->bytes/utf-8 identifier))))
   (define hex (digest->hex digest))
   (define variant
@@ -251,7 +265,8 @@
   ;; and is removed at uninstall, like the Start Menu shortcut.
   (define cli-path-component
     (if (project-cli project)
-        (format "    <Component Id=\"CliPathComponent\" Guid=\"*\" Directory=\"INSTALLFOLDER\">\n      <Environment Id=\"RivetCliPath\" Name=\"PATH\" Value=\"[INSTALLFOLDER]~a\" Part=\"last\" Action=\"set\" System=\"yes\" />\n    </Component>\n"
+        (format "    <Component Id=\"CliPathComponent\" Guid=\"~a\" Directory=\"INSTALLFOLDER\">\n      <Environment Id=\"RivetCliPath\" Name=\"PATH\" Value=\"[INSTALLFOLDER]~a\" Part=\"last\" Action=\"set\" System=\"yes\" />\n    </Component>\n"
+                (cli-path-code-for identifier)
                 (xml-escape (cli-directory-name project)))
         ""))
   (call-with-output-file source
