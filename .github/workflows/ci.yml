@@ -7,6 +7,8 @@ on:
   pull_request:
     paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
 
+  schedule:
+    - cron: "0 6 * * *"
 permissions:
   contents: read
 
@@ -177,6 +179,7 @@ jobs:
   swift-runtime:
     name: Swift protocol/runtime
     runs-on: macos-latest
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Racket CS
@@ -665,6 +668,7 @@ jobs:
   macos-host:
     name: macOS CLI package smoke
     runs-on: macos-latest
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Racket CS
