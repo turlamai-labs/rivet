@@ -8,6 +8,9 @@ on:
     paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
     branches: [main, feat/mobile-hosts]
   workflow_dispatch:
+  schedule:
+    - cron: "37 6 * * *"
+
 
 permissions:
   contents: read
@@ -150,7 +153,7 @@ jobs:
           done
           echo "Independent hosted test launches served real RVT1; terminal teardown verified."
       - name: Preserve actual simulator diagnostics
-        if: always()
+        if: ${{ (always()) && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-pb-simulator-evidence
