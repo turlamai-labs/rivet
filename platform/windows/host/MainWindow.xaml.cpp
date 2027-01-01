@@ -227,7 +227,10 @@ winrt::fire_and_forget MainWindow::DropItemsAsync(
     auto const items = data.as<IVectorView<IStorageItem>>();
     paths.reserve(items.Size());
     for (auto const& item : items) {
-      paths.push_back(utf8(std::filesystem::path(item.Path())));
+      // hstring converts to wstring_view (which path accepts); it does not
+      // construct a path directly.
+      paths.push_back(
+          utf8(std::filesystem::path(std::wstring_view(item.Path()))));
     }
   } catch (std::exception const&) {
     // A payload the shell cannot enumerate as storage items is not an
