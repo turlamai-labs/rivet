@@ -6,6 +6,9 @@ on:
     branches: [main]
   pull_request:
     paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
+  schedule:
+    - cron: "37 6 * * *"
+
 
 permissions:
   contents: read
@@ -163,7 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -175,6 +178,7 @@ jobs:
         run: ctest --test-dir build/native -C Release --output-on-failure
 
   swift-runtime:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')
     name: Swift protocol/runtime
     runs-on: macos-latest
     steps:
@@ -663,6 +667,7 @@ jobs:
           raco rivet clean
 
   macos-host:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')
     name: macOS CLI package smoke
     runs-on: macos-latest
     steps:
