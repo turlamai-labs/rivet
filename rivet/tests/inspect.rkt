@@ -23,6 +23,15 @@
    (check-equal? (hash-ref (hash-ref report 'project) 'name) "AgentDemo")
    (check-equal? (hash-ref (hash-ref report 'project) 'publisher) "AgentDemo")
    (check-true (hash? (hash-ref (hash-ref report 'backend) 'source)))
+  ;; The scaffold declares an agent CLI by default, so the report exposes it
+  ;; for agent discovery: the program name, the --help contract, and the
+  ;; entry module's existence.
+  (define cli (hash-ref report 'cli))
+  (check-true (hash? cli) "a scaffolded project reports its CLI as an object")
+  (check-equal? (hash-ref cli 'program) "AgentDemo-cli")
+  (check-equal? (hash-ref cli 'smoke) "--help")
+  (check-true (hash-ref (hash-ref cli 'entry) 'exists)
+              "the scaffolded CLI entry module exists")
    (check-true
     (hash-ref (hash-ref (hash-ref report 'schema) 'baseline) 'exists))
    (check-true

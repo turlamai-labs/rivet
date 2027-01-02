@@ -176,7 +176,7 @@ let dataURL = root!.appendingPathComponent("app/locales/en.json")
 
 | 平台 | 程序放在哪 |
 | --- | --- |
-| Windows | `<安装目录>\<name>-cli\<name>-cli.exe`（运行时 DLL 在同一目录）；MSI 会把整个目录一起打包 |
+| Windows | `<安装目录>\<name>-cli\<name>-cli.exe`（运行时 DLL 在同一目录）；MSI 会把整个目录一起打包，并把 `<安装目录>\<name>-cli` 追加进机器级 PATH，卸载时移除 |
 | macOS | `<name>.app/Contents/MacOS/<name>-cli`（运行时在 `Contents/lib`），随应用一起签名、公证 |
 | Linux | `/opt/<name>/<name>-cli/bin/<name>-cli`；deb 和 rpm 额外提供 `/usr/bin/<name>-cli` 包装脚本；Flatpak 链接为 `/app/bin/<name>-cli`；AppImage 用 `Foo.AppImage --cli ...` 调用 |
 
@@ -184,6 +184,11 @@ CLI 必须能响应 `--help` 并以退出码 0 结束。`raco rivet package` 和
 一次打包出来的程序，不满足就判定打包失败，这样安装包里不会出现一个启动不了的 CLI。
 体积代价：CLI 自带一份 Racket 运行时（Windows 上约 20 MB；桌面宿主把运行时作为静态数据
 嵌进可执行文件，没法共用）。
+
+`raco rivet inspect --json` 会在 `cli` 键下报告声明的入口模块、随包交付的程序名和
+`--help` 契约，agent 由此可以在装好产品的机器上发现 CLI。CLI 和它的运行时是安装包里的
+普通文件，因此计入 `raco rivet measure size` 的每一项安装包体积预算；它们的第三方面只有
+一份分发的 Racket 运行时，也就是生成的 SBOM 和 notices 已经列出的 Racket 组件。
 
 CLI 入口不要依赖 `define-runtime-path` 文件：打包只带走可执行程序和它的运行时，不会带上
 项目的源码目录。需要共享的数据，走产品的数据目录解析器（见下一节），或者放进
