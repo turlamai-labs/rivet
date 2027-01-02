@@ -298,6 +298,39 @@
     (check-true (> size 1024) "the built MSI must not be empty")
     (delete-file msi)))
 
+;; ---------------------------------------------------------------------------
+;; windows-exe-name (#552)
+
+(define named-source (wix-source-for (hasheq 'windows-exe-name "Iris")))
+(check-regexp-match #rx"Target=\"[[]INSTALLFOLDER[]]Iris[.]exe\"" named-source
+                    "the start-menu shortcut must launch the product's exe name")
+(check-regexp-match #rx"WixShellExecTarget\" Value=\"[[]INSTALLFOLDER[]]Iris[.]exe\"" named-source
+                    "the finish-page launch action must launch the product's exe name")
+(check-false (regexp-match? #rx"RivetHost[.]exe" named-source)
+             "no installer target may keep the scaffold exe name once the product names its own")
+(check-equal? (project-windows-exe-name (rivet-project package-root (hasheq 'name "Smoke")))
+              "RivetHost"
+              "projects without windows-exe-name must keep the scaffold name")
+(check-false (regexp-match? #rx"Iris[.]exe" plain-source)
+             "the default installer must not mention a product exe name")
+
+;; ---------------------------------------------------------------------------
+;; The shipped CLI's PATH entry (#555)
+
+(define cli-source (wix-source-for (hasheq 'cli "app/cli.rkt")))
+(check-regexp-match #rx"Environment Id=\"RivetCliPath\" Name=\"PATH\"" cli-source
+                    "a declared CLI must append its directory to PATH")
+(check-regexp-match
+ #px"Component Id=\"CliPathComponent\" Guid=\"[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\""
+ cli-source
+ "the machine-PATH component carries a stable per-product GUID (a Directory KeyPath cannot use an automatic one)")
+(check-regexp-match
+ #rx"Value=\"[[]INSTALLFOLDER[]]Smoke-cli\" Part=\"last\" Action=\"set\" System=\"yes\""
+ cli-source
+ "the PATH entry is machine-scoped and appended, never a replacement")
+(check-false (regexp-match? #rx"Environment Id=" plain-source)
+             "projects without a CLI must not touch PATH")
+
 (when (and wix (equal? 'windows (system-type 'os)))
   (ensure-wix-extensions! 'build-smoke wix)
   (build-smoke-msi! (hasheq) "Smoke-plain-windows-x64.msi")
