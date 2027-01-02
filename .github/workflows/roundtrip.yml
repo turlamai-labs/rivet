@@ -4,6 +4,9 @@ on:
   pull_request:
     paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
   workflow_dispatch:
+  schedule:
+    - cron: "37 6 * * *"
+
 
 permissions:
   contents: read
@@ -220,6 +223,7 @@ jobs:
           raco rivet clean
 
   macos-roundtrip:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos')
     name: macOS embedded Racket round trip
     runs-on: macos-latest
     steps:
