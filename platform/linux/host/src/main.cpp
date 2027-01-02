@@ -18,6 +18,7 @@
 #include "state_scheduler.hpp"
 #include "rivet/state_key.hpp"
 #include "system_services.hpp"
+#include "window_state.hpp"
 #include "activation_inbox.hpp"
 #include "theme.hpp"
 
@@ -231,6 +232,14 @@ void start_backend() {
   });
 }
 
+// The close request is the last moment the window still exists with its
+// user geometry; saving there leaves session teardown — which cannot run
+// UI callbacks — free to stop the backend without the window.
+gboolean on_close_request(GtkWindow* window, gpointer) {
+  rivet::system::save_window_state(window, rivet_app::kIdentifier);
+  return FALSE;  // let the default close handling proceed
+}
+
 void on_increment_clicked(GtkButton*, gpointer) {
   if (g_state.api == nullptr || g_state.state_stream_lost ||
       g_state.projection.activity("counter").has_value()) return;
@@ -265,6 +274,10 @@ void on_activate(GtkApplication* app, gpointer) {
   auto* window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), "Rivet — Racket + GTK4");
   gtk_window_set_default_size(GTK_WINDOW(window), 460, 320);
+  // Wayland owns the window position, so only the size and the maximized
+  // flag are ours to remember across launches (see window_state.hpp).
+  (void)rivet::system::restore_window_state(GTK_WINDOW(window),
+                                            rivet_app::kIdentifier);
 
   auto* root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
   gtk_widget_set_margin_top(root, 40);
@@ -295,6 +308,8 @@ void on_activate(GtkApplication* app, gpointer) {
   g_state.count_label = GTK_LABEL(count);
   g_state.increment = GTK_BUTTON(increment);
   g_state.window = GTK_WINDOW(window);
+  g_signal_connect(window, "close-request", G_CALLBACK(on_close_request),
+                   nullptr);
   g_signal_connect(increment, "clicked", G_CALLBACK(on_increment_clicked),
                    nullptr);
 

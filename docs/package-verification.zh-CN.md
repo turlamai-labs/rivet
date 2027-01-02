@@ -36,6 +36,14 @@ tree。增量缓存仍可用于 `raco rivet build` 和 `raco rivet dev`，但它
 冒烟门禁证明产物能在初始进程和嵌入运行时启动后存活。它不能替代应用特定的 UI 交互或
 无障碍测试。
 
+## 随包交付的 CLI
+
+项目在 `rivet.rktd` 里声明了 agent CLI（`cli` 键）时，`package`、`release` 和 `verify`
+的每次校验都会额外运行一次打包出来的 `<name>-cli` 程序并传入 `--help`，要求退出码为 0。
+这项检查不依赖图形界面，三个平台都会执行，所以没有 GUI 的 CI 机器也能证明 CLI 能启动、
+能响应。`--skip-launch-smoke` 不会跳过它。各安装包格式里程序放在哪，见
+[Agent CLI](configuration.zh-CN.md#agent-cli产品自带的命令行工具)。
+
 ## Windows
 
 Windows 校验器检查便携目录包含 WinUI 可执行文件、编译后的 Racket backend、三个 Racket CS
