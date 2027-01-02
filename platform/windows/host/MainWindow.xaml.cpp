@@ -153,6 +153,42 @@ void MainWindow::Increment_Click(
   IncrementAsync();
 }
 
+// File > Exit funnels through the window close path, so the persisted
+// geometry and the orderly backend stop both happen exactly as they do for
+// the title-bar close.
+void MainWindow::Exit_Click(
+    winrt::Windows::Foundation::IInspectable const&,
+    Microsoft::UI::Xaml::RoutedEventArgs const&) {
+  Close();
+}
+
+// Help > About shows the identity the packager pinned into the generated
+// backend header; nothing is read from the running machine.
+void MainWindow::About_Click(
+    winrt::Windows::Foundation::IInspectable const&,
+    Microsoft::UI::Xaml::RoutedEventArgs const&) {
+  using namespace winrt::Microsoft::UI::Xaml::Controls;
+  using winrt::Microsoft::UI::Xaml::Controls::Primitives::FlyoutBase;
+
+  TextBlock body;
+  body.Text(winrt::hstring(
+      std::wstring(L"Version ") + winrt::to_hstring(rivet_app::kVersion) +
+      L" (build " + std::to_wstring(rivet_app::kBuild) + L")\n" +
+      L"Channel: " + winrt::to_hstring(rivet_app::kReleaseChannel) +
+      L"\n" + winrt::to_hstring(rivet_app::kIdentifier) +
+      L"\n\nRivet application host\nRacket + WinUI 3"));
+
+  ContentDialog dialog;
+  dialog.Title(winrt::box_value(
+      winrt::hstring(std::wstring(L"About ") +
+                     winrt::to_hstring(rivet_app::kDisplayName))));
+  dialog.Content(body);
+  dialog.CloseButtonText(L"OK");
+  dialog.DefaultButton(ContentDialogButton::Close);
+  dialog.XamlRoot(Content().XamlRoot());
+  (void)dialog.ShowAsync();
+}
+
 void MainWindow::AttachStateStream() {
   auto schedule = rivet::windows::state_scheduler(DispatcherQueue());
   auto weak = get_weak();

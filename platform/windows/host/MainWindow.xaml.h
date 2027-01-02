@@ -37,6 +37,10 @@ struct MainWindow : MainWindowT<MainWindow> {
 
   void Increment_Click(winrt::Windows::Foundation::IInspectable const& sender,
                        Microsoft::UI::Xaml::RoutedEventArgs const& args);
+  void Exit_Click(winrt::Windows::Foundation::IInspectable const& sender,
+                  Microsoft::UI::Xaml::RoutedEventArgs const& args);
+  void About_Click(winrt::Windows::Foundation::IInspectable const& sender,
+                   Microsoft::UI::Xaml::RoutedEventArgs const& args);
 
  private:
   winrt::fire_and_forget InitializeBackendAsync();
