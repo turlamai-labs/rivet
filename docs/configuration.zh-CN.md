@@ -194,6 +194,24 @@ CLI 入口不要依赖 `define-runtime-path` 文件：打包只带走可执行�
 项目的源码目录。需要共享的数据，走产品的数据目录解析器（见下一节），或者放进
 `resources`。
 
+## 窗口状态
+
+生成的宿主会在启动时恢复用户离开时的窗口几何信息——位置、大小、最大化标记——并在关闭时
+再次保存，让桌面产品在原处重新打开。这是原生宿主行为：在后端启动之前运行，Racket 侧不
+保留任何相关状态。
+
+| 平台 | 持久化内容 | 位置 |
+| --- | --- | --- |
+| Windows | 位置、大小、最大化（常态矩形） | `<Roaming AppData>\<identifier>\window-state.json` |
+| macOS | 位置、大小 | AppKit 的窗口自动保存（用户 defaults） |
+| Linux | 大小、最大化 | `$XDG_STATE_HOME/<identifier>/window-state.json` |
+
+Linux 上 Wayland 的窗口位置由 compositor 决定，因此 GTK 宿主只恢复大小和最大化标记，
+绝不猜测位置。Windows 和 Linux 的文件共用一个封闭 schema（`x`、`y`、`width`、`height`、
+`maximized`）；损坏或无法识别的文档不会恢复任何内容。既有项目可以照当前宿主模板里的
+恢复与保存调用（窗口创建后的 `restore_window_state` / 关闭时的 `save_window_state`）
+添加同样的行为。
+
 ## 应用数据目录
 
 资源是只读的，随应用一起发布。可变的用户数据——文档、偏好、缓存、数据库——由产品在运行时写入，Rivet 有意不提供相关 API：位置遵循各平台约定，并保持在产品控制之下。
