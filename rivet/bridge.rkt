@@ -1,6 +1,6 @@
 #lang racket/base
 
-;; In-process backend bridge (turlamai/glaze#159): the RVT1 client half of
+;; In-process backend bridge (turlamai-labs/glaze#159): the RVT1 client half of
 ;; `rivet/backend`'s serve loop over a pipe pair, plus the schema-driven
 ;; app-value codec products need on the caller side. Extracted from podlens
 ;; so every rivet-backend product embedded in a shell (glaze or native)

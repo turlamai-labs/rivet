@@ -255,7 +255,7 @@ The client half of @racket[serve] for hosts that embed the backend as a child
 process over a pipe pair (a Glaze shell, a test harness, any supervisor). The
 transport owns lifecycle and framing only; argument and result meaning stays
 with the product schema through a bridge codec. Extracted from Podlens so
-every embedding product shares one implementation (turlamai/glaze#159).
+every embedding product shares one implementation (turlamai-labs/glaze#159).
 
 @defproc[(start-bridge! [start-proc (-> (values thread? input-port? output-port?))])
          void?]{
@@ -1079,14 +1079,19 @@ rollout bucket, and maximum download size.
                                 [#:key-id key-id (or/c #f string?) #f]
                                 [#:trusted-keys trusted-keys (or/c #f (listof (cons/c string? bytes?))) #f]
                                 [#:maximum-bytes maximum-bytes exact-positive-integer? (* 1024 1024)]
-                                [#:connect-timeout-seconds connect-timeout-seconds (real-in 0.001 3600) 30]
-                                [#:idle-timeout-seconds idle-timeout-seconds (real-in 0.001 3600) 60])
+                                [#:connect-timeout-seconds connect-timeout-seconds real? 30]
+                                [#:idle-timeout-seconds idle-timeout-seconds real? 60]
+                                [#:trusted-ca-file trusted-ca-file (or/c #f path-string?) #f])
          update-manifest?]{
-Downloads a bounded manifest from HTTPS and verifies its Ed25519 signature.
-The blocking connect and the body read run inside a custodian-owned worker:
-a peer that never completes TLS or stops sending bytes raises a retryable
-error after the configured connect and idle deadlines instead of parking the
-caller.}
+Downloads a bounded manifest using Waybill's HTTPS transport, then verifies
+Rivet's original signed payload bytes and key-rotation policy. Only HTTPS
+redirects and HTTP 200 are accepted. Both timeouts must be finite positive
+numbers, and their sum is the total deadline for each attempt.
+The optional @racket[trusted-ca-file] scopes certificate trust to this
+request while retaining hostname verification. Up to three attempts are
+made for classified transient transfer failures; server retry delays
+greater than two seconds are not shortened. Signature and key-ID
+failures are never retried.}
 
 @defproc[(fetch-sibling-asset [url string?]
                               [destination path-string?]
@@ -1094,13 +1099,17 @@ caller.}
                               [#:maximum-bytes maximum-bytes exact-positive-integer? (* 1024 1024 1024)]
                               [#:on-progress on-progress procedure? void]
                               [#:connect-timeout-seconds connect-timeout-seconds (real-in 0.001 3600) 30]
-                              [#:idle-timeout-seconds idle-timeout-seconds (real-in 0.001 3600) 60])
+                              [#:idle-timeout-seconds idle-timeout-seconds (real-in 0.001 3600) 60]
+                              [#:trusted-ca-file trusted-ca-file (or/c #f path-string?) #f])
          path?]{
-Downloads a release sidecar or sibling artifact next to the update feed.
-The response status is checked before anything is saved, a declared
-Content-Length beyond the byte limit is rejected, the stream honors the
-stall deadline, and an expected SHA-256 is verified before the download is
-moved into place. A failed checksum leaves no output file.}
+Downloads a release sidecar or sibling artifact using Waybill 0.4.4 or newer.
+Only HTTPS redirects and HTTP 200 are accepted; Rivet rejects HTML headers
+before body progress. The byte cap and finite connection/idle deadlines
+(total is their sum), framing and optional trusted SHA-256 are checked before
+publication. The optional CA file scopes trust without bypassing hostname
+verification. There are no implicit retries. Failure or interruption preserves
+an existing destination and removes staging. Omitting a trusted digest does not
+authenticate the sidecar.}
 @defproc[(select-update [config updater-config?] [manifest update-manifest?]
                         [#:install-kind install-kind
                          (or/c #f 'portable 'targz 'msi 'appimage 'package-manager) #f])
@@ -1117,16 +1126,24 @@ installer.}
                           [#:progress-every progress-every
                            (or/c #f exact-positive-integer?) #f]
                           [#:stall-timeout-seconds stall-timeout-seconds (real-in 0.001 3600) 60]
-                          [#:total-timeout-seconds total-timeout-seconds (or/c #f (real-in 0.001 86400)) #f])
+                          [#:total-timeout-seconds total-timeout-seconds (or/c #f real?) #f]
+                          [#:connect-timeout-seconds connect-timeout-seconds (or/c #f real?) 30]
+                          [#:trusted-ca-file trusted-ca-file (or/c #f path-string?) #f])
          path?]{
-Downloads to a partial file, enforces the signed size and configured bound,
-verifies SHA-256, and atomically moves the verified artifact into place. A
-peer that sends no bytes for @racket[stall-timeout-seconds] raises a
-retryable error; @racket[total-timeout-seconds] caps the whole transfer.
+Delegates the authenticated artifact's HTTPS transfer, response framing,
+size, SHA-256 and atomic publication to Waybill 0.4.3 or newer.
+Only HTTPS hops and HTTP 200 are accepted. A declared Content-Length must
+match the signed size. Timeouts must be finite and positive when enabled.
+The total deadline includes connection and body transfer; the connection
+bound defaults to 30 seconds per hop, and @racket[trusted-ca-file] scopes
+certificate trust without disabling hostname verification.
 @racket[on-progress] receives cumulative downloaded bytes, starting at zero
 and ending at the downloaded size. Intermediate reports are throttled to about
-one per percent of the signed artifact size. The callback runs synchronously
-on the downloading thread and should quickly dispatch or record UI work. A
+one per percent of the signed artifact size. The callback runs on the
+Waybill-owned network worker, not the caller, and should quickly dispatch
+or record UI work. HTTP 200 error bodies fail the signed size/digest checks
+rather than a Content-Type heuristic. Breaking the caller cleans up the
+worker and its staging; the previous destination survives precommit failure. A
 final byte count reports transfer progress, not successful verification.
 Pass @racket[progress-every] to select a byte cadence; @racket[#f] uses the
 one-percent default. Small cadences are appropriate for an activity watchdog,
@@ -1357,7 +1374,7 @@ the single source of truth for every flag and variant; run @tt{raco rivet
 help} for the full annotated table.
 
 @verbatim{
-raco rivet new <name> [--with-updates]   create a native starter project
+raco rivet new <name> [--without-updates]   create a native starter project with release kit
 raco rivet doctor [--json] [--release]   inspect the native toolchain; the
                                          --release form runs the release gate
 raco rivet entitlements --json|--plist|--check APP
@@ -1401,6 +1418,6 @@ application or to Rivet.
 The source repository contains the full getting-started guides, architecture,
 RVT1 protocol specification, runtime limits, production signing guide, system
 services guide, and release/update threat model. See
-@url{https://github.com/turlamai/rivet} and the bilingual homepage at
+@url{https://github.com/turlamai-labs/rivet} and the bilingual homepage at
 @url{https://rivet.jrtx.site/}; the transport-neutral schema contract lives in
-@url{https://github.com/turlamai/keel}.
+@url{https://github.com/turlamai-labs/keel}.

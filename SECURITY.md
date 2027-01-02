@@ -16,7 +16,7 @@ Applications that pin a Rivet commit own the decision to move forward.
 **Do not open a public issue.** Use GitHub's private vulnerability reporting
 for this repository:
 
-<https://github.com/turlamai/rivet/security/advisories/new>
+<https://github.com/turlamai-labs/rivet/security/advisories/new>
 
 If that form is unavailable, contact the repository owner privately through
 their GitHub profile. Include:

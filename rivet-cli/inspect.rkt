@@ -3,6 +3,7 @@
 (require json
          racket/file
          racket/path
+         "cli.rkt"
          "project.rkt")
 
 (provide project-report
@@ -127,7 +128,7 @@
          "clean-machine and offline-runtime verification")
    'documentation
    (hash 'installed "raco docs rivet"
-         'source "https://github.com/turlamai/rivet/blob/main/docs/agent-native.md#capability-sourcing")))
+         'source "https://github.com/turlamai-labs/rivet/blob/main/docs/agent-native.md#capability-sourcing")))
 
 ;; Keep the UX decision contract machine-readable for agent tooling. Products
 ;; own their layout, brand, scenario text and evidence. Rivet exposes only the
@@ -160,8 +161,8 @@
          "actual-window visual review and screenshot when supported"
          "all declared platform acceptance legs, or explicitly pending")
    'documentation
-   (hash 'interaction "https://github.com/turlamai/rivet/blob/main/docs/agent-native.md#author-the-product-interaction-contract"
-         'native-ui "https://github.com/turlamai/rivet/blob/main/docs/native-ui-testing.md")))
+   (hash 'interaction "https://github.com/turlamai-labs/rivet/blob/main/docs/agent-native.md#author-the-product-interaction-contract"
+         'native-ui "https://github.com/turlamai-labs/rivet/blob/main/docs/native-ui-testing.md")))
 
 ;; RVT1 v1 deliberately stays smaller than Keel's transport-neutral value
 ;; contract. Keep this boundary machine-readable so agents and mobile tooling
@@ -236,6 +237,16 @@
               (project-ref project 'module)
               'entry
               (project-ref project 'entry))
+        ;; The declared agent CLI, for agent discovery: which entry module
+        ;; declares it, which standalone program name it ships as, and the
+        ;; `--help` contract every verification step checks. Projects
+        ;; without a `cli` key report null here.
+        'cli
+        (let ([declared (project-ref project 'cli (lambda () #f))])
+          (and declared
+               (hash 'entry (source-report project declared 'file)
+                     'program (cli-executable-name project)
+                     'smoke "--help")))
         'schema
         (hash 'baseline schema-baseline
               'format "rivet-schema"

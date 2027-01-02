@@ -43,6 +43,16 @@ The smoke gate proves that the artifact survives initial process and embedded
 runtime startup. It is not a substitute for application-specific UI
 interaction or accessibility tests.
 
+## Shipped CLI
+
+When the project declares an agent CLI (the `cli` key in rivet.rktd), every
+verification — `package`, `release`, and `verify` — also runs the packaged
+`<name>-cli` program with `--help`. It must exit 0. The check runs headless on
+every platform, unlike the launch smoke, so a CI runner without a GUI still
+proves that the shipped CLI starts and answers. `--skip-launch-smoke` does not
+skip it; see [Agent CLI](configuration.md#agent-cli) for where the program
+lands in each package format.
+
 ## Windows
 
 The Windows verifier checks that the portable directory contains the WinUI executable, the compiled Racket backend, all three Racket CS boot files, and the embedded Racket CS DLL.

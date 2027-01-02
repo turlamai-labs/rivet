@@ -17,7 +17,7 @@ Re-read [Apple's current rules](https://developer.apple.com/app-store/review/gui
 
 The portfolio's current Mac default is Developer ID direct distribution,
 not a silent switch to Mac App Store. See
-[distribution policy](https://github.com/turlamai/turlamai.github.io/blob/master/docs/DISTRIBUTION.md)
+[distribution policy](https://github.com/turlamai-labs/turlamai.github.io/blob/master/docs/DISTRIBUTION.md)
 and Rivet [production signing](production-signing.md).
 
 ## Run the artifact preflight

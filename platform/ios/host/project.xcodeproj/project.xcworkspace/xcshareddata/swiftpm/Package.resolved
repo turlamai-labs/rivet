@@ -4,7 +4,7 @@
     {
       "identity" : "rivet",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/turlamai/rivet.git",
+      "location" : "https://github.com/turlamai-labs/rivet.git",
       "state" : {
         "revision" : "b293385aa9321294b6278954c4a912083a102815",
         "version" : "0.15.1"

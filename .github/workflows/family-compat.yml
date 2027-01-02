@@ -29,7 +29,7 @@ jobs:
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Update family packages to latest
-        run: raco pkg update --auto --no-docs keel
+        run: raco pkg update --auto --no-docs keel waybill
       - name: Test
         run: raco test rivet/tests/
 
@@ -56,14 +56,14 @@ jobs:
             --title "Family compat red ($(date -u +%F))" \
             --body "$(cat <<'EOF'
           The weekly family compatibility run failed: a family package
-          (currently `keel`) published a version this repository's suite does
+          (`keel` or `waybill`) published a version this repository's suite does
           not pass against.
 
           Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
           Reproduce locally:
 
-              raco pkg update --auto --no-docs keel
+              raco pkg update --auto --no-docs keel waybill
               raco test rivet/tests/
 
           Then either adapt here and raise the dependency floor in the same

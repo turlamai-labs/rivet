@@ -4,7 +4,7 @@ Rivet products ship as desktop applications today. The standalone mobile
 host line — an iOS app intended to embed Racket CS in-process — remains
 **experimental**. The generated Xcode project and portable-bytecode (pb)
 toolchain have local build evidence. The simulator app builds, installs, launches, and serves real backend RPCs.
-[CI run 45967961326](https://github.com/turlamai/rivet/actions/runs/45967961326/job/140427263801) passed the integrated Apple ARM64 simulator gate on commit
+[CI run 45967961326](https://github.com/turlamai-labs/rivet/actions/runs/45967961326/job/140427263801) passed the integrated Apple ARM64 simulator gate on commit
 `b476912610114f0bd4844696123069ad9b4f095e`, merged through #501.
 This is simulator evidence, not a released mobile product. Device signing,
 App Store submission, and real-device round trips remain open; Android
@@ -107,7 +107,7 @@ gates, not part of `raco rivet build --ios`.
 ## What is and is not proven
 
 - Linux pb compilation and Apple ARM64 simulator runtime build passed.
-- [CI run 45967961326](https://github.com/turlamai/rivet/actions/runs/45967961326/job/140427263801) passed real VM startup, Hello, typed RPC, state read/write, readiness cancellation, orderly stop, same-process reboot rejection and fresh-process relaunch with reset state.
+- [CI run 45967961326](https://github.com/turlamai-labs/rivet/actions/runs/45967961326/job/140427263801) passed real VM startup, Hello, typed RPC, state read/write, readiness cancellation, orderly stop, same-process reboot rejection and fresh-process relaunch with reset state.
 - PR #501 passed 26 checks and merged into `feat/mobile-hosts` at `e3b51f9fed7e827e9fae3095afd916d66dd85e1c`.
 - The experimental workflow `.github/workflows/ios-libffi-experiment.yml` provides this evidence; the complete generated-product CLI path, physical-device Release signing, runtime restrictions, networking, and App Store acceptance remain separate gates. Android standalone is not implemented. The main integration PR #472 remains draft.
 
@@ -115,7 +115,7 @@ gates, not part of `raco rivet build --ios`.
 
 ## 独立移动宿主（中文）
 
-目前独立 iOS 宿主仍处于**实验阶段**。Linux pb 编译器、Apple ARM64 模拟器运行时、SwiftUI 宿主已经通过真实模拟器专项验收。[CI run 45967961326](https://github.com/turlamai/rivet/actions/runs/45967961326/job/140427263801) 在提交 `b476912610114f0bd4844696123069ad9b4f095e` 上通过；#501 的 26 项检查全部通过并合并至 `feat/mobile-hosts`。这不代表正式移动产品已经发布。真机、Release 签名、商店审核仍待验收。
+目前独立 iOS 宿主仍处于**实验阶段**。Linux pb 编译器、Apple ARM64 模拟器运行时、SwiftUI 宿主已经通过真实模拟器专项验收。[CI run 45967961326](https://github.com/turlamai-labs/rivet/actions/runs/45967961326/job/140427263801) 在提交 `b476912610114f0bd4844696123069ad9b4f095e` 上通过；#501 的 26 项检查全部通过并合并至 `feat/mobile-hosts`。这不代表正式移动产品已经发布。真机、Release 签名、商店审核仍待验收。
 
 ### 为什么采用 pb
 

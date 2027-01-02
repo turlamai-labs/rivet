@@ -222,7 +222,7 @@ openssl pkey -inform DER -in update-private.der -pubout -outform DER -out update
 ## 应用 API
 
 require `rivet/distribution`。`fetch-update-manifest` 在解析前校验，`select-update` 应用
-通道/版本/rollout/平台策略，`download-update` 执行限制和哈希。Linux 上把
+通道/版本/rollout/平台策略，`download-update` 将已认证制品的完整 HTTPS 传输、响应帧约束、完整性校验与发布委托给 Waybill 0.4.3 或更新版本。清单的 HTTPS 获取也委托给 Waybill，原始字节签名与密钥轮换校验仍由 Rivet 管理。sidecar 的 HTTPS 传输也委托给 Waybill 0.4.4，Rivet 保留 HTML 响应拒绝策略。Linux 上把
 `(current-install-kind)` 作为 `#:install-kind` 传入。这会检查可执行文件实际的 dpkg/rpm
 所有权，而不是假设 `/opt` 或 `/usr` 下每个二进制都由操作系统安装；复制到这些目录的便携
 应用仍保持便携。AppImage 的运行时环境仍然优先。包数据库所有权不可用时，检测器会保守地把
@@ -249,7 +249,7 @@ Authenticode 或深度严格代码签名；开发构建可注入显式校验器�
 抛错会走正常错误阶段使下载失败。`updater-candidate` 向自行负责原生安装交接的宿主暴露
 已认证候选（产物 SHA-256、安装器类型、回滚策略）。
 
-`raco rivet new --with-updates` 会生成这套表面的起步版本：`app/update.rkt` 用应用身份、
+`raco rivet new` 会生成这套表面的起步版本：`app/update.rkt` 用应用身份、
 持久 rollout 桶和 `shared/update.rktd` 包装 `make-updater`；在填入 feed URL、Ed25519 公钥和
 key id 之前失败关闭。生成模块有意停在“已验证下载”；安装、重启、同意和回滚仍属于下文原生
 宿主适配器。
@@ -285,10 +285,16 @@ key id 之前失败关闭。生成模块有意停在“已验证下载”；安�
 运行时被拒绝，已发布版本正是这样在用户机器上失败的。`raco rivet doctor --release` 会按
 已安装 rivet 自己的契约扫描宿主源码，因此漂移会在 CI 失败：
 
-- `fetch-update-manifest` 接受 `#:key-id` `#:trusted-keys` `#:maximum-bytes` `#:connect-timeout-seconds` `#:idle-timeout-seconds`。
+- `fetch-update-manifest` 接受 `#:key-id` `#:trusted-keys` `#:maximum-bytes` `#:connect-timeout-seconds` `#:idle-timeout-seconds` `#:trusted-ca-file`。
+
+  字节上限必须是正的精确整数，超时必须是有限正数。可选 CA 文件仅作用于本次 TLS 信任，不关闭主机名校验。仅接受 HTTPS 重定向和 HTTP 200；每次尝试的总时限为连接与空闲时限之和，仅对 Waybill 判定的瞬态传输失败最多尝试三次（超过两秒的服务端重试等待不会被缩短）。签名或 key ID 校验失败不重试。HTTP 成功不代表清单已通过 Rivet 的认证。
 - `select-update` 接受 `#:install-kind`。
-- `download-update` 接受 `#:on-progress` `#:progress-every` `#:stall-timeout-seconds` `#:total-timeout-seconds`。
-- `fetch-sibling-asset` 接受 `#:sha256` `#:maximum-bytes` `#:on-progress` `#:connect-timeout-seconds` `#:idle-timeout-seconds`。
+- `download-update` 接受 `#:on-progress` `#:progress-every` `#:stall-timeout-seconds` `#:total-timeout-seconds` `#:connect-timeout-seconds` `#:trusted-ca-file`。
+
+  仅接受 HTTPS 重定向及 HTTP 200；每跳连接时限默认 30 秒，可选总时限覆盖连接及传输。可选 CA 文件限制本次信任范围，不关闭主机名校验。进度回调由 Waybill 网络工作线程执行；中断调用线程会在发布前清理暂存文件。HTTP 200 错误响应（包括 HTML）以签名大小及摘要校验拒绝，不再单独依据 Content-Type。
+- `fetch-sibling-asset` 接受 `#:sha256` `#:maximum-bytes` `#:on-progress` `#:connect-timeout-seconds` `#:idle-timeout-seconds` `#:trusted-ca-file`。
+
+  仅接受 HTTPS 重定向和 HTTP 200。Waybill 执行正的精确整数大小上限和有限连接/空闲时限（总时限为两者之和）。HTML 响应在进度回调之前拒绝；可选 SHA-256 必须来自独立可信来源，省略摘要并不意味着 sidecar 已认证。可选 CA 文件限定 TLS 信任范围；无隐式重试。失败或中断保留原目标文件并清理暂存。
 
 向这些函数添加关键字对契约扫描器是兼容新增；删除或重命名是破坏性变更，需要发布说明。
 

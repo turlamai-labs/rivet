@@ -233,7 +233,7 @@ Every feed is verified against the key its `key_id` selects; there is no "any tr
 
 ## Application API
 
-Require `rivet/distribution`. `fetch-update-manifest` verifies before parsing, `select-update` applies channel/version/rollout/platform policy, and `download-update` enforces limits and hashes. On Linux, pass `(current-install-kind)` as `#:install-kind`. This
+Require `rivet/distribution`. `fetch-update-manifest` verifies before parsing, `select-update` applies channel/version/rollout/platform policy, and `download-update` delegates complete authenticated-artifact HTTPS transfer, response framing, integrity and publication to Waybill 0.4.3 or newer. Manifest HTTPS retrieval also delegates to Waybill, while Rivet retains exact-byte signature and key-rotation verification. Sidecar HTTPS transport also delegates to Waybill 0.4.4, while Rivet retains its HTML response rejection policy. On Linux, pass `(current-install-kind)` as `#:install-kind`. This
 checks actual dpkg/rpm ownership of the executable instead of assuming that
 every binary under `/opt` or `/usr` was installed by the OS; portable
 applications copied to those directories remain portable. AppImage's runtime
@@ -266,7 +266,7 @@ through the normal error phase. `updater-candidate` exposes the authenticated
 candidate (artifact SHA-256, installer, rollback policy) for hosts that own
 the native install handoff.
 
-`raco rivet new --with-updates` generates a starter version of this surface:
+`raco rivet new` generates a starter version of this surface:
 `app/update.rkt` wraps `make-updater` with the app identity, a persistent
 rollout bucket, and `shared/update.rktd`; it fails closed until the feed URL,
 Ed25519 public key and key id are filled in. The generated module deliberately
@@ -308,10 +308,16 @@ runtime, which is exactly how shipped releases have failed on user machines.
 `raco rivet doctor --release` scans host source against the installed rivet's
 own contracts, so drift fails in CI instead:
 
-- `fetch-update-manifest` accepts `#:key-id` `#:trusted-keys` `#:maximum-bytes` `#:connect-timeout-seconds` `#:idle-timeout-seconds`.
+- `fetch-update-manifest` accepts `#:key-id` `#:trusted-keys` `#:maximum-bytes` `#:connect-timeout-seconds` `#:idle-timeout-seconds` `#:trusted-ca-file`.
+
+  The byte limit must be a positive exact integer; timeouts must be finite and positive. The optional CA file scopes TLS trust to this request without disabling hostname verification. Only HTTPS redirects and HTTP 200 are accepted. The per-attempt total deadline is connect plus idle; at most three attempts are made for Waybill-classified transient failures (server retry delays above two seconds are not shortened). Signature and key-ID rejection are never retried. A successful HTTP response is not trusted as a manifest until Rivet verifies it.
 - `select-update` accepts `#:install-kind`.
-- `download-update` accepts `#:on-progress` `#:progress-every` `#:stall-timeout-seconds` `#:total-timeout-seconds`.
-- `fetch-sibling-asset` accepts `#:sha256` `#:maximum-bytes` `#:on-progress` `#:connect-timeout-seconds` `#:idle-timeout-seconds`.
+- `download-update` accepts `#:on-progress` `#:progress-every` `#:stall-timeout-seconds` `#:total-timeout-seconds` `#:connect-timeout-seconds` `#:trusted-ca-file`.
+
+  HTTPS-only redirects and HTTP 200 are required. The connection deadline defaults to 30 seconds per hop; the optional total deadline includes connection and body transfer. The optional CA file scopes trust without disabling hostname verification. Progress callbacks run on the Waybill-owned network worker. Breaking the calling thread cleans up staging before publication. A wrong HTTP 200 body (including an HTML error) is rejected by signed size/digest checks, not its Content-Type alone.
+- `fetch-sibling-asset` accepts `#:sha256` `#:maximum-bytes` `#:on-progress` `#:connect-timeout-seconds` `#:idle-timeout-seconds` `#:trusted-ca-file`.
+
+  Only HTTPS redirects and HTTP 200 are accepted. The positive exact byte cap and finite connection/idle deadlines (total is their sum) are enforced by Waybill. HTML responses are rejected before progress; optional SHA-256 must be independently trusted, and omitting it does not authenticate the sidecar. The optional CA file scopes TLS trust; no implicit retries. Failed or interrupted transfers preserve the previous destination and remove staging.
 
 Adding a keyword to one of these functions is a compatible addition for the
 contract scanner; removing or renaming one is breaking and needs a release
