@@ -1,12 +1,14 @@
 name: Experimental iOS libffi and pb simulator
 
 # An actual iOS Simulator XCTest, not a substitute macOS Swift unit test.
-# This intentionally fails until the pinned pb runtime can boot, serve RVT1
+# Still experimental: it fails until the pinned pb runtime can boot, serve RVT1
 # Hello/typed RPC, and restart. Device signing/Release remain separate gates.
+# It therefore runs on the nightly schedule, never on a pull request.
 on:
-  pull_request:
-    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
-    branches: [main, feat/mobile-hosts]
+  # Nightly only. This job builds a Racket pb compiler from source and then runs
+  # an iOS Simulator XCTest, so it cannot gate a pull request.
+  schedule:
+    - cron: '37 6 * * *'
   workflow_dispatch:
   schedule:
     - cron: "37 6 * * *"
