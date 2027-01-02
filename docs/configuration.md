@@ -149,6 +149,13 @@ strings. Only declare languages the application itself already ships.
   `fulcrum`. It defaults to `RivetHost` so existing projects build unchanged,
   and must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`. The value flows through build,
   package, verify, the launch smoke and the generated `.desktop` entry.
+- `windows-exe-name` — an optional Windows host executable name, for example
+  `Iris`. It defaults to `RivetHost` so existing projects build unchanged,
+  and must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`. The value names the built
+  `<name>.exe`, the signed package executable, the WiX installer's shortcut
+  and protocol targets, and what `raco rivet verify` checks. The scaffold
+  project file (`windows/RivetHost.vcxproj`) and the C++ namespace stay
+  framework-owned; only the output is renamed.
 - `linux-formats` — an optional subset of `("deb" "rpm" "appimage" "flatpak")` selecting which native Linux installer formats `raco rivet release` builds. The default builds deb, rpm, and AppImage; the signed tar.gz update payload is always produced regardless. Enabling `"flatpak"` additionally requires `flatpak-finish-args`.
 - `flatpak-finish-args` — the Flatpak sandbox surface, required when `linux-formats` contains `"flatpak"`: a list of permissions such as `("--socket=x11" "--device=dri" "--share=ipc")`. Rivet deliberately supplies no defaults because the sandbox is a product security decision; an explicitly empty list is allowed for an application that needs no permissions.
 - `flatpak-manifest` — an optional project-relative `.yml`/`.yaml` manifest that replaces the generated one verbatim. It runs in a staging directory containing the release tar.gz under its normal name and must use the project identifier as its `app-id`; use it only for a payload shape the generated module cannot express. Without it, Rivet generates the manifest from the project identity and its pinned runtime/module closure.
@@ -200,6 +207,70 @@ verified application-resource contract. This explicit declaration keeps build,
 package, and `raco rivet verify` behavior identical on all three platforms.
 
 Projects created before this feature remain valid because all three settings are optional. To embed a Windows icon in an older generated host, add Rivet's conditional `RIVET_WINDOWS_ICON_RC` `ResourceCompile` item from the current host template or regenerate the host project while preserving application UI sources.
+
+## Agent CLI
+
+A product that agents and scripts should be able to drive declares an agent
+CLI: a standalone program named `<name>-cli` that ships inside every package
+next to the desktop app. It is a full Racket program with its own runtime,
+so it runs headless, without the desktop app running, and without loading
+the native host or WebView. The desktop app and the CLI share nothing but
+the product's data directory and the operation code they both call.
+
+- `cli` — a project-relative path to the CLI entry module (for example
+  `"app/cli.rkt"`). The module runs from `(module+ main ...)` with
+  `racket/cmdline`; `racket exe` turns it into the launcher. Optional:
+  projects without the key package exactly as before.
+
+One declaration covers `raco rivet package`, `raco rivet release`, every
+installer format, and verification:
+
+| Platform | Where the program lands |
+| --- | --- |
+| Windows | `<install dir>\<name>-cli\<name>-cli.exe` (runtime DLLs beside it); the MSI harvests the directory and appends `<install dir>\<name>-cli` to the machine PATH, removed again at uninstall |
+| macOS | `<name>.app/Contents/MacOS/<name>-cli` (runtime under `Contents/lib`), signed and notarized with the app |
+| Linux | `/opt/<name>/<name>-cli/bin/<name>-cli`, plus a `/usr/bin/<name>-cli` wrapper in the deb and rpm; Flatpak links it as `/app/bin/<name>-cli`; `Foo.AppImage --cli ...` runs it |
+
+The CLI must answer `--help` with exit code 0; `raco rivet package` and
+`release` run the packaged program once and fail the package if it does
+not, so an installer never ships a CLI that cannot start. Size cost: the CLI
+carries its own Racket runtime (about 20 MB on Windows, where the host
+embeds its runtime as static data and cannot share one).
+
+`raco rivet inspect --json` reports the declared entry, the shipped program
+name, and the `--help` contract under the `cli` key, so an agent can
+discover the CLI on an installed machine. The CLI and its runtime are
+ordinary files inside the package, so they count toward every
+`raco rivet measure size` artifact budget, and their only third-party
+surface — the staged Racket runtime — is the Racket component the
+generated SBOM and notices already list.
+
+The CLI entry must not rely on `define-runtime-path` files: only the
+launcher and its runtime are shipped, not the project's source tree. Read
+shared data through the product's data-directory resolver (see below) or
+ship it in `resources`.
+
+## Window state
+
+A generated host restores the window geometry the user left behind —
+position, size, and the maximized flag — and saves it again on close, so a
+desktop product reopens where it was. This is native-host behavior: it
+runs before the backend boots and keeps no state in the Racket side.
+
+| Platform | What persists | Where |
+| --- | --- | --- |
+| Windows | position, size, maximized (normal rectangle) | `<Roaming AppData>\<identifier>\window-state.json` |
+| macOS | position, size | AppKit window autosave in user defaults |
+| Linux | size, maximized | `$XDG_STATE_HOME/<identifier>/window-state.json` |
+
+On Linux the compositor owns the window position under Wayland, so the
+GTK host restores the size and the maximized flag and never guesses a
+position. The Windows and Linux files share one closed schema
+(`x`, `y`, `width`, `height`, `maximized`); a corrupt or unknown document
+restores nothing. An existing project adds the same behavior by copying
+the restore and save calls from the current host templates
+(`restore_window_state` / `save_window_state` after the window is created
+and on close).
 
 ## Application data directories
 
@@ -285,10 +356,11 @@ silent default. The non-obvious constraints are:
   `"zh-Hans"` and `"en"`.
 - `windows-installer-bitmaps` accepts only the `banner` and `dialog` keys, each
   a project-relative `.bmp`.
-- `linux-desktop-id` is reverse-DNS; `linux-binary-name` uses
-  `[A-Za-z0-9._-]` and cannot be empty.
+- `linux-desktop-id` is reverse-DNS; `linux-binary-name` and
+  `windows-exe-name` use `[A-Za-z0-9._-]` and cannot be empty.
 - Icon and installer-art keys enforce their extensions (`.ico`, `.icns`,
   `.png`, `.rtf`, `.bmp`) and are project-relative.
+- `cli` is a project-relative path; the file must exist when packaging.
 
 ## Compatibility
 

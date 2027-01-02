@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
+    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
     branches: [main]
   pull_request:
+    paths-ignore: ["README.md", "README.zh-CN.md", "docs/family.css", "docs/family.js", "docs/site-kit.version"]
 
 permissions:
   contents: read
@@ -22,7 +24,7 @@ jobs:
       - name: Set up minimum supported Racket CS
         uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
         with:
-          architecture: x64
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
           distribution: full
           variant: CS
           version: '9.0'
@@ -51,7 +53,7 @@ jobs:
       - name: Set up Racket CS
         uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
         with:
-          architecture: x64
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
           distribution: full
           variant: CS
           version: '9.3'
@@ -151,37 +153,14 @@ jobs:
           bash .github/scripts/smoke-source-package.sh "$archive"
 
   native-protocol:
-    name: Native protocol (${{ matrix.name || matrix.os }})
+    name: Native protocol (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
-        include:
-          # GitHub-hosted macOS minutes are exhausted on the free plan.
-          - os: [self-hosted, macos-vmpal]
-            name: macOS
+        os: [ubuntu-24.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Use Racket on the shared macOS runner
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          # Racket is preinstalled in the VMPal macOS virtual machine; packages
-          # an earlier job linked into its workspace are removed first.
-          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
-          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
-            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
-          fi
-          # The system openssl is LibreSSL without Ed25519.
-          if [ -d "$HOME/tools/openssl/bin" ]; then
-            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
-          fi
-          for scope in installation user; do
-            for pkg in rivet; do
-              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
-            done
-          done
       - name: Configure
         run: cmake -S runtime -B build/native -DRIVET_BUILD_TESTS=ON
       - name: Build
@@ -191,29 +170,16 @@ jobs:
 
   swift-runtime:
     name: Swift protocol/runtime
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
-    runs-on: [self-hosted, macos-vmpal]
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Use Racket on the shared macOS runner
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          # Racket is preinstalled in the VMPal macOS virtual machine; packages
-          # an earlier job linked into its workspace are removed first.
-          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
-          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
-            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
-          fi
-          # The system openssl is LibreSSL without Ed25519.
-          if [ -d "$HOME/tools/openssl/bin" ]; then
-            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
-          fi
-          for scope in installation user; do
-            for pkg in rivet; do
-              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
-            done
-          done
+      - name: Set up Racket CS
+        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
+        with:
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+          distribution: full
+          variant: CS
+          version: '9.3'
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Test Swift runtime and C bridge
@@ -317,7 +283,7 @@ jobs:
       - name: Set up Racket CS
         uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
         with:
-          architecture: x64
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
           distribution: full
           variant: CS
           version: '9.3'
@@ -371,7 +337,7 @@ jobs:
       - name: Set up Racket CS
         uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
         with:
-          architecture: x64
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
           distribution: full
           variant: CS
           version: '9.3'
@@ -692,29 +658,16 @@ jobs:
 
   macos-host:
     name: macOS CLI package smoke
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
-    runs-on: [self-hosted, macos-vmpal]
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Use Racket on the shared macOS runner
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          # Racket is preinstalled in the VMPal macOS virtual machine; packages
-          # an earlier job linked into its workspace are removed first.
-          echo "$HOME/tools/racket-9.3/bin" >> "$GITHUB_PATH"
-          if [ -d "$HOME/tools/cmake/CMake.app/Contents/bin" ]; then
-            echo "$HOME/tools/cmake/CMake.app/Contents/bin" >> "$GITHUB_PATH"
-          fi
-          # The system openssl is LibreSSL without Ed25519.
-          if [ -d "$HOME/tools/openssl/bin" ]; then
-            echo "$HOME/tools/openssl/bin" >> "$GITHUB_PATH"
-          fi
-          for scope in installation user; do
-            for pkg in rivet; do
-              "$HOME/tools/racket-9.3/bin/raco" pkg uninstall --force --batch --no-setup --scope "$scope" "$pkg" >/dev/null 2>&1 || true
-            done
-          done
+      - name: Set up Racket CS
+        uses: Bogdanp/setup-racket@8889db76ff6cdc86df8aa09fdd1729cd090b7144 # v1.16
+        with:
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+          distribution: full
+          variant: CS
+          version: '9.3'
       - name: Install Rivet
         run: raco pkg install --auto --no-docs --name rivet --link "$PWD"
       - name: Verify default macOS DMG installation layout

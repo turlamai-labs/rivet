@@ -32,6 +32,7 @@
          project-macos-icon
          project-macos-localizations
          project-linux-icon
+         project-cli
          project-dmg-background
          project-macos-resource-files
          project-windows-license
@@ -42,6 +43,7 @@
          project-flatpak-manifest
          project-share-paths
          project-linux-binary-name
+         project-windows-exe-name
          project-macos-min-version
          project-windows-min-version)
 
@@ -273,6 +275,12 @@
                    (= (length v) (length (remove-duplicates v)))))
             "unique project-relative file paths copied to the macOS bundle's Contents/Resources root")
 
+  ;; The agent CLI entry. One declaration covers `package`, `release`, the
+  ;; installers, and verification; see rivet/cli.
+  (optional 'cli
+            safe-project-relative-path-string?
+            "project-relative path to the CLI entry module, shipped inside the package as <name>-cli")
+
   (optional 'linux-icon
             (lambda (v) (path-string-has-extension? v ".png"))
             "project-relative .png path")
@@ -317,6 +325,12 @@
                    (positive? (string-length v))
                    (regexp-match? #px"^[A-Za-z0-9][A-Za-z0-9._-]*$" v)))
             "executable file name such as \"fulcrum\" (letters, digits, '.', '_', '-')")
+  (optional 'windows-exe-name
+            (lambda (v)
+              (and (string? v)
+                   (positive? (string-length v))
+                   (regexp-match? #px"^[A-Za-z0-9][A-Za-z0-9._-]*$" v)))
+            "Windows executable name such as \"Iris\" (letters, digits, '.', '_', '-')")
   ;; Paths a product reads from a shared or mapped location. `raco rivet
   ;; doctor` reports each mapped drive's redirector status, so a product does
   ;; not discover a dead department share only when its RPC loop stalls.
@@ -476,6 +490,13 @@
 (define (project-linux-icon project)
   (project-ref project 'linux-icon (lambda () #f)))
 
+;; Absolute path of the declared agent CLI entry, or #f when the project
+;; ships no CLI. Existence is checked at packaging time, where the error
+;; names the packaging step.
+(define (project-cli project)
+  (define declared (project-ref project 'cli (lambda () #f)))
+  (and declared (project-path project declared)))
+
 (define (project-linux-formats project)
   (project-ref project 'linux-formats (lambda () '("deb" "rpm" "appimage"))))
 
@@ -497,6 +518,12 @@
 ;; verify, and the launch smoke.
 (define (project-linux-binary-name project)
   (project-ref project 'linux-binary-name (lambda () "RivetHost")))
+
+;; The Windows host executable name (without .exe). Defaults to the scaffold
+;; name so existing projects build unchanged; build, package, the WiX
+;; installer, verify and the update payload check all observe it.
+(define (project-windows-exe-name project)
+  (project-ref project 'windows-exe-name (lambda () "RivetHost")))
 
 (define (project-macos-min-version project)
   (project-ref project

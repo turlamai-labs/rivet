@@ -59,6 +59,14 @@ struct RivetHostApp: App {
             ContentView()
                 .environmentObject(model)
                 .frame(minWidth: 520, minHeight: 360)
+                // AppKit persists the window frame under this autosave
+                // name in the user's defaults, so the window reopens where
+                // the user left it. This platform remembers position and
+                // size; on Linux the compositor owns position and the GTK
+                // host restores the size and maximized flag from a state
+                // file. SwiftUI has no frameAutosaveName modifier, so the
+                // background representable reaches the NSWindow once.
+                .background(WindowFrameAutosaver(name: "RivetHostMainWindow"))
                 .task {
                     OrderlySignalHandling.install()
                     model.start()
@@ -175,4 +183,23 @@ final class AppModel: ObservableObject {
         }
     }
 
+}
+
+/// Applies AppKit's frame autosave to the enclosing NSWindow exactly once.
+/// SwiftUI offers no direct modifier; a background representable is the
+/// supported bridge. A name collision (another window already using it)
+/// makes setFrameAutosaveName fail and the window keeps SwiftUI's frame.
+private struct WindowFrameAutosaver: NSViewRepresentable {
+  let name: String
+
+  func makeNSView(context: Context) -> NSView {
+    let view = NSView()
+    DispatchQueue.main.async {
+      guard let window = view.window else { return }
+      _ = window.setFrameAutosaveName(name)
+    }
+    return view
+  }
+
+  func updateNSView(_ nsView: NSView, context: Context) {}
 }

@@ -117,6 +117,12 @@ Rivet 应用由项目根目录的 `rivet.rktd` 文件配置。
   `RivetHost`，使既有项目构建结果不变；必须匹配
   `^[A-Za-z0-9][A-Za-z0-9._-]*$`。该值会贯穿 build、package、verify、启动
   冒烟测试和生成的 `.desktop` 条目。
+- `windows-exe-name` — 可选的 Windows 宿主可执行文件名，例如 `Iris`。默认
+  `RivetHost`，使既有项目构建结果不变；必须匹配
+  `^[A-Za-z0-9][A-Za-z0-9._-]*$`。该值决定构建出的 `<名称>.exe`、签名打包的
+  可执行文件、WiX 安装器的快捷方式与协议注册目标，以及 `raco rivet verify`
+  检查的文件。脚手架工程文件（`windows/RivetHost.vcxproj`）和 C++ 命名空间仍
+  由框架持有，只重命名输出文件。
 - `linux-formats` — 可选子集 `("deb" "rpm" "appimage" "flatpak")`，选择 `raco rivet release` 构建哪些原生 Linux 安装格式。默认构建 deb、rpm 和 AppImage；签名的 tar.gz 更新负载无论如何都会生成。启用 `"flatpak"` 时还必须声明 `flatpak-finish-args`。
 - `flatpak-finish-args` — Flatpak 沙箱权限面，`linux-formats` 包含 `"flatpak"` 时必填：权限列表，例如 `("--socket=x11" "--device=dri" "--share=ipc")`。Rivet 刻意不提供默认值，因为沙箱是产品的安全决策；确实不需要任何权限的应用可显式声明空列表。
 - `flatpak-manifest` — 可选的项目相对 `.yml`/`.yaml` manifest，会原样替换生成的 manifest。它在包含正常命名 tar.gz 的暂存目录中运行，且 `app-id` 必须使用项目 identifier；仅在生成的模块无法表达 payload 形态时使用。不声明时，Rivet 按项目身份及其固定的 runtime/模块闭包生成 manifest。
@@ -153,6 +159,58 @@ let dataURL = root!.appendingPathComponent("app/locales/en.json")
 保留的路径在构建期间是 `.rivet/stage/app/shared/i18n/...`，在 Windows 和 Linux 包中是 `app/shared/i18n/...`，在 macOS 应用中是 `Contents/Resources/app/shared/i18n/...`。原生宿主代码应解析该平台资源根并追加相同的 `shared/...` 相对路径。不要把产品文件复制到 `stage/res`：`res` 是 Rivet 的嵌入后端区域，包含 `core.zo`；`app` 才是经过验证的应用资源契约。这种显式声明让 build、package 和 `raco rivet verify` 在三个平台上行为一致。
 
 在此功能之前创建的项目仍然有效，因为这三项设置都是可选的。要在旧生成宿主中嵌入 Windows 图标，请从当前宿主模板加入 Rivet 的条件 `RIVET_WINDOWS_ICON_RC` `ResourceCompile` 项，或在保留应用 UI 源码的前提下重新生成宿主项目。
+
+## Agent CLI（产品自带的命令行工具）
+
+如果希望 agent 和脚本能直接驱动产品，就在 `rivet.rktd` 里声明一个 CLI：它是随每个安装包
+一起交付的独立程序，名字固定为 `<name>-cli`，和桌面应用放在一起。它自带 Racket 运行时，
+是一个完整的程序：不需要桌面应用在运行，也不会加载原生宿主或 WebView。桌面应用和 CLI
+共用的只有两样东西——产品的数据目录，以及两边都调用的同一份业务代码。
+
+- `cli` — CLI 入口模块的项目相对路径（例如 `"app/cli.rkt"`）。入口模块通过
+  `(module+ main ...)` 启动，一般配合 `racket/cmdline` 使用；`racket exe` 把它编成可执行
+  程序。可选项：没有这个键的项目，打包结果和以前完全一样。
+
+这一处声明对 `raco rivet package`、`raco rivet release`、所有安装包格式和打包后的校验
+都生效：
+
+| 平台 | 程序放在哪 |
+| --- | --- |
+| Windows | `<安装目录>\<name>-cli\<name>-cli.exe`（运行时 DLL 在同一目录）；MSI 会把整个目录一起打包，并把 `<安装目录>\<name>-cli` 追加进机器级 PATH，卸载时移除 |
+| macOS | `<name>.app/Contents/MacOS/<name>-cli`（运行时在 `Contents/lib`），随应用一起签名、公证 |
+| Linux | `/opt/<name>/<name>-cli/bin/<name>-cli`；deb 和 rpm 额外提供 `/usr/bin/<name>-cli` 包装脚本；Flatpak 链接为 `/app/bin/<name>-cli`；AppImage 用 `Foo.AppImage --cli ...` 调用 |
+
+CLI 必须能响应 `--help` 并以退出码 0 结束。`raco rivet package` 和 `release` 会实际运行
+一次打包出来的程序，不满足就判定打包失败，这样安装包里不会出现一个启动不了的 CLI。
+体积代价：CLI 自带一份 Racket 运行时（Windows 上约 20 MB；桌面宿主把运行时作为静态数据
+嵌进可执行文件，没法共用）。
+
+`raco rivet inspect --json` 会在 `cli` 键下报告声明的入口模块、随包交付的程序名和
+`--help` 契约，agent 由此可以在装好产品的机器上发现 CLI。CLI 和它的运行时是安装包里的
+普通文件，因此计入 `raco rivet measure size` 的每一项安装包体积预算；它们的第三方面只有
+一份分发的 Racket 运行时，也就是生成的 SBOM 和 notices 已经列出的 Racket 组件。
+
+CLI 入口不要依赖 `define-runtime-path` 文件：打包只带走可执行程序和它的运行时，不会带上
+项目的源码目录。需要共享的数据，走产品的数据目录解析器（见下一节），或者放进
+`resources`。
+
+## 窗口状态
+
+生成的宿主会在启动时恢复用户离开时的窗口几何信息——位置、大小、最大化标记——并在关闭时
+再次保存，让桌面产品在原处重新打开。这是原生宿主行为：在后端启动之前运行，Racket 侧不
+保留任何相关状态。
+
+| 平台 | 持久化内容 | 位置 |
+| --- | --- | --- |
+| Windows | 位置、大小、最大化（常态矩形） | `<Roaming AppData>\<identifier>\window-state.json` |
+| macOS | 位置、大小 | AppKit 的窗口自动保存（用户 defaults） |
+| Linux | 大小、最大化 | `$XDG_STATE_HOME/<identifier>/window-state.json` |
+
+Linux 上 Wayland 的窗口位置由 compositor 决定，因此 GTK 宿主只恢复大小和最大化标记，
+绝不猜测位置。Windows 和 Linux 的文件共用一个封闭 schema（`x`、`y`、`width`、`height`、
+`maximized`）；损坏或无法识别的文档不会恢复任何内容。既有项目可以照当前宿主模板里的
+恢复与保存调用（窗口创建后的 `restore_window_state` / 关闭时的 `save_window_state`）
+添加同样的行为。
 
 ## 应用数据目录
 
@@ -203,9 +261,10 @@ let dataURL = root!.appendingPathComponent("app/locales/en.json")
   字节。
 - `macos-localizations` 是非空、无重复的 BCP 47 列表，例如 `"zh-Hans"` 和 `"en"`。
 - `windows-installer-bitmaps` 只接受 `banner` 和 `dialog` 键，值都是项目相对 `.bmp`。
-- `linux-desktop-id` 是反向域名；`linux-binary-name` 使用 `[A-Za-z0-9._-]` 且不能为空。
+- `linux-desktop-id` 是反向域名；`linux-binary-name` 和 `windows-exe-name` 使用 `[A-Za-z0-9._-]` 且不能为空。
 - 图标和安装器图稿键强制扩展名（`.ico`、`.icns`、`.png`、`.rtf`、`.bmp`）且必须是
   项目相对路径。
+- `cli` 是项目相对路径；打包时该文件必须存在。
 
 ## 兼容性
 

@@ -3,6 +3,7 @@
 (require json
          racket/file
          racket/path
+         "cli.rkt"
          "project.rkt")
 
 (provide project-report
@@ -236,6 +237,16 @@
               (project-ref project 'module)
               'entry
               (project-ref project 'entry))
+        ;; The declared agent CLI, for agent discovery: which entry module
+        ;; declares it, which standalone program name it ships as, and the
+        ;; `--help` contract every verification step checks. Projects
+        ;; without a `cli` key report null here.
+        'cli
+        (let ([declared (project-ref project 'cli (lambda () #f))])
+          (and declared
+               (hash 'entry (source-report project declared 'file)
+                     'program (cli-executable-name project)
+                     'smoke "--help")))
         'schema
         (hash 'baseline schema-baseline
               'format "rivet-schema"
