@@ -129,13 +129,27 @@
                            "platform signature verification failed"
                            "payload" (last arguments))))
 
+;; The application exe a product ships under its own `windows-exe-name`
+;; (default RivetHost.exe). The adapter has no project at hand, so it prefers
+;; the scaffold name and otherwise accepts exactly one exe at the payload
+;; root; an ambiguous payload is rejected rather than guessed.
+(define (windows-payload-executable payload)
+  (define default (build-path payload "RivetHost.exe"))
+  (if (file-exists? default)
+      default
+      (let ([exes (filter (lambda (entry)
+                            (and (file-exists? (build-path payload entry))
+                                 (regexp-match? #rx"[.]exe$" (path->bytes entry))))
+                          (directory-list payload))])
+        (and (= 1 (length exes)) (build-path payload (car exes))))))
+
 (define (verify-platform-payload! platform payload)
   (case platform
     [(windows)
-     (define executable (build-path payload "RivetHost.exe"))
-     (unless (file-exists? executable)
+     (define executable (windows-payload-executable payload))
+     (unless executable
        (raise-arguments-error 'verify-platform-payload!
-                              "portable Windows payload has no RivetHost.exe"
+                              "portable Windows payload has no application executable"
                               "payload" payload))
      (define powershell
        (or (find-executable-path "pwsh.exe")
@@ -495,4 +509,5 @@
 (module+ test-support
   (provide detect-install-kind
            stage-targz!
+           windows-payload-executable
            call-with-platform-installation-lock))

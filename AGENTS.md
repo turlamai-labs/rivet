@@ -4,9 +4,9 @@
 
 Before starting the next bounded slice, refresh remote state safely and re-read
 this root AGENTS file, the repository's canonical implementation handoff, and
-the current [family delivery standard](https://github.com/turlamai/turlamai.github.io/blob/master/docs/PRODUCT-STANDARD.md),
-[documentation language policy](https://github.com/turlamai/turlamai.github.io/blob/master/docs/DOCUMENTATION-LANGUAGES.md)
-and [portfolio decisions](https://github.com/turlamai/turlamai.github.io/blob/master/PORTFOLIO.md).
+the current [family delivery standard](https://github.com/turlamai-labs/turlamai.github.io/blob/master/docs/PRODUCT-STANDARD.md),
+[documentation language policy](https://github.com/turlamai-labs/turlamai.github.io/blob/master/docs/DOCUMENTATION-LANGUAGES.md)
+and [portfolio decisions](https://github.com/turlamai-labs/turlamai.github.io/blob/master/PORTFOLIO.md).
 Follow the corresponding Chinese links when preferred; both public user paths
 must express the same promises. Product-specific plans and technical protocol
 owners remain in their owning repositories.
@@ -24,12 +24,11 @@ Human-first. Agent-native. Local by design.
 
 ## Product boundary
 
-Rivet keeps shared application logic in Racket and uses each platform's
-first-party UI stack: WinUI 3/C++/WinRT on Windows, SwiftUI/AppKit on Apple
-platforms, and GTK4 on Linux. Android uses native Kotlin/Jetpack Compose.
-
-Do not introduce a cross-platform UI DSL, replace RVT1 with an ad-hoc
-transport, or mix distribution/system services into the embedding lifecycle.
+Rivet targets first-party native UI on desktop and mobile with shared Racket
+application logic. Follow the [UI strategy](docs/architecture.md#ui-strategy)
+for platform ownership. Do not introduce WebView application UI, a shared
+widget toolkit, or a cross-platform UI DSL. Keep RVT1 and the embedding
+lifecycle separate from platform distribution and system services.
 Mobile support must be described by its actual maturity: a portable runtime or
 typed companion foundation is not yet a generated, packaged application flow.
 
@@ -43,7 +42,7 @@ composed by the product: `product -> rivet`, `product -> permit`, and optional
 Update-signing keys, platform publisher credentials, Permit
 credential-signing keys, and Commerce secrets are separate trust domains. The
 normative local rights boundary is
-[`permit/docs/framework-integration.md`](https://github.com/turlamai/permit/blob/main/docs/framework-integration.md);
+[`permit/docs/framework-integration.md`](https://github.com/turlamai-labs/permit/blob/main/docs/framework-integration.md);
 do not restate it here.
 
 Before roadmap, desktop-closeout, or mobile-delivery work, read
@@ -65,7 +64,7 @@ base. Record the starting commit in the handoff evidence.
 
 The five-repository dependency graph, repository ownership, change routing,
 release order, and trust boundaries are maintained in Keel's
-[`docs/family-architecture.md`](https://github.com/turlamai/keel/blob/main/docs/family-architecture.md).
+[`docs/family-architecture.md`](https://github.com/turlamai-labs/keel/blob/main/docs/family-architecture.md).
 Rivet's active milestones remain owned by
 `docs/desktop-closeout-mobile-plan.md`; do not copy its queue into a family
 document.

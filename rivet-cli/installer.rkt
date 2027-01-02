@@ -9,6 +9,7 @@
          racket/system
          "../rivet/distribution/crypto.rkt"
          "appimage.rkt"
+         "cli.rkt"
          "deb.rkt"
          "flatpak.rkt"
          "linux-package.rkt"
@@ -84,8 +85,22 @@
              (string-ref "0123456789abcdef" (remainder byte 16))))))
 
 (define (upgrade-code-for identifier)
+  (stable-guid upgrade-code-namespace identifier))
+
+;; The machine-PATH component's KeyPath is the INSTALLFOLDER directory (the
+;; CLI directory exists exactly when the installation does), so WiX cannot
+;; derive an automatic Guid="*" from a file path; this explicit per-product
+;; GUID keeps the component identity fixed across one product's upgrades
+;; while staying distinct between products.
+(define cli-path-namespace
+  "c3b4d1ef6a5f4b789c3d2e1f0a7b8c99")
+
+(define (cli-path-code-for identifier)
+  (stable-guid cli-path-namespace identifier))
+
+(define (stable-guid namespace identifier)
   (define digest
-    (sha256-bytes (bytes-append (string->bytes/utf-8 upgrade-code-namespace)
+    (sha256-bytes (bytes-append (string->bytes/utf-8 namespace)
                                 (string->bytes/utf-8 identifier))))
   (define hex (digest->hex digest))
   (define variant
@@ -171,6 +186,8 @@
                                    [(aarch64 arm64) #t]
                                    [else #f]))])
   (define name (project-name project))
+  (define exe-file (string-append (project-windows-exe-name project) ".exe"))
+  (define install-target (string-append "[INSTALLFOLDER]" exe-file))
   (define identifier (project-identifier project))
   (define display-name (project-display-name project))
   (define publisher (project-publisher project))
@@ -220,11 +237,12 @@
     (if windows-arm64?
         (string-append
          "    <CustomAction Id=\"LaunchApplication\" Directory=\"INSTALLFOLDER\" "
-         "ExeCommand=\"[INSTALLFOLDER]RivetHost.exe\" Execute=\"immediate\" "
+         "ExeCommand=\"" install-target "\" Execute=\"immediate\" "
          "Impersonate=\"yes\" Return=\"asyncNoWait\" />\n")
         (format (string-append
-                 "    <Property Id=\"WixShellExecTarget\" Value=\"[INSTALLFOLDER]RivetHost.exe\" />\n"
-                 "    <CustomAction Id=\"LaunchApplication\" BinaryRef=\"Wix4UtilCA_X64\" DllEntry=\"WixShellExec\" Impersonate=\"yes\" />\n"))))
+                 "    <Property Id=\"WixShellExecTarget\" Value=\"~a\" />\n"
+                 "    <CustomAction Id=\"LaunchApplication\" BinaryRef=\"Wix4UtilCA_X64\" DllEntry=\"WixShellExec\" Impersonate=\"yes\" />\n")
+                install-target)))
   (define installer-ui-xml
     (format (string-append
              "    <WixVariable Id=\"WixUILicenseRtf\" Value=\"~a\" />\n"
@@ -240,11 +258,22 @@
             (or (bitmap-variable "WixUIDialogBmp" 'dialog) "")
             (xml-escape (string-append "Launch " display-name))
             launch-action))
+  ;; The shipped agent CLI lands in [INSTALLFOLDER]<name>-cli\ beside the
+  ;; host. Appending that directory to the machine PATH makes `<name>-cli`
+  ;; reachable from any shell; the MSI Environment table entry is
+  ;; machine-scoped (System="yes", matching this package's perMachine scope)
+  ;; and is removed at uninstall, like the Start Menu shortcut.
+  (define cli-path-component
+    (if (project-cli project)
+        (format "    <Component Id=\"CliPathComponent\" Guid=\"~a\" Directory=\"INSTALLFOLDER\">\n      <Environment Id=\"RivetCliPath\" Name=\"PATH\" Value=\"[INSTALLFOLDER]~a\" Part=\"last\" Action=\"set\" System=\"yes\" />\n    </Component>\n"
+                (cli-path-code-for identifier)
+                (xml-escape (cli-directory-name project)))
+        ""))
   (call-with-output-file source
     #:exists 'truncate/replace
     (lambda (out)
       (fprintf out
-               "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Wix xmlns=\"http://wixtoolset.org/schemas/v4/wxs\" xmlns:ui=\"http://wixtoolset.org/schemas/v4/wxs/ui\">\n  <Package Name=\"~a\" Manufacturer=\"~a\" Version=\"~a\" UpgradeCode=\"~a\" Scope=\"perMachine\">\n    <MajorUpgrade DowngradeErrorMessage=\"A newer version is already installed.\" />\n    <MediaTemplate EmbedCab=\"yes\" />\n    <Feature Id=\"Main\"><ComponentGroupRef Id=\"ProductComponents\" /><ComponentGroupRef Id=\"ShortcutComponents\" /></Feature>\n~a~a  </Package>\n  <Fragment><StandardDirectory Id=\"ProgramFiles6432Folder\"><Directory Id=\"INSTALLFOLDER\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><StandardDirectory Id=\"ProgramMenuFolder\"><Directory Id=\"ApplicationProgramsFolder\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><ComponentGroup Id=\"ShortcutComponents\" Directory=\"ApplicationProgramsFolder\">\n    <Component Id=\"StartMenuShortcutComponent\" Guid=\"*\">\n      <Shortcut Id=\"StartMenuApplicationShortcut\" Name=\"~a\" Description=\"~a\" Target=\"[INSTALLFOLDER]RivetHost.exe\" WorkingDirectory=\"INSTALLFOLDER\" />\n      <RemoveFolder Id=\"RemoveApplicationProgramsFolder\" Directory=\"ApplicationProgramsFolder\" On=\"uninstall\" />\n      <RegistryValue Root=\"HKLM\" Key=\"Software\\~a\\Shortcuts\" Name=\"StartMenu\" Type=\"integer\" Value=\"1\" KeyPath=\"yes\" />\n    </Component>\n  </ComponentGroup></Fragment>\n  <Fragment><ComponentGroup Id=\"ProductComponents\" Directory=\"INSTALLFOLDER\">\n"
+               "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Wix xmlns=\"http://wixtoolset.org/schemas/v4/wxs\" xmlns:ui=\"http://wixtoolset.org/schemas/v4/wxs/ui\">\n  <Package Name=\"~a\" Manufacturer=\"~a\" Version=\"~a\" UpgradeCode=\"~a\" Scope=\"perMachine\">\n    <MajorUpgrade DowngradeErrorMessage=\"A newer version is already installed.\" />\n    <MediaTemplate EmbedCab=\"yes\" />\n    <Feature Id=\"Main\"><ComponentGroupRef Id=\"ProductComponents\" /><ComponentGroupRef Id=\"ShortcutComponents\" /></Feature>\n~a~a  </Package>\n  <Fragment><StandardDirectory Id=\"ProgramFiles6432Folder\"><Directory Id=\"INSTALLFOLDER\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><StandardDirectory Id=\"ProgramMenuFolder\"><Directory Id=\"ApplicationProgramsFolder\" Name=\"~a\" /></StandardDirectory></Fragment>\n  <Fragment><ComponentGroup Id=\"ShortcutComponents\" Directory=\"ApplicationProgramsFolder\">\n    <Component Id=\"StartMenuShortcutComponent\" Guid=\"*\">\n      <Shortcut Id=\"StartMenuApplicationShortcut\" Name=\"~a\" Description=\"~a\" Target=\"~a\" WorkingDirectory=\"INSTALLFOLDER\" />\n      <RemoveFolder Id=\"RemoveApplicationProgramsFolder\" Directory=\"ApplicationProgramsFolder\" On=\"uninstall\" />\n      <RegistryValue Root=\"HKLM\" Key=\"Software\\~a\\Shortcuts\" Name=\"StartMenu\" Type=\"integer\" Value=\"1\" KeyPath=\"yes\" />\n    </Component>\n~a  </ComponentGroup></Fragment>\n  <Fragment><ComponentGroup Id=\"ProductComponents\" Directory=\"INSTALLFOLDER\">\n"
                (xml-escape display-name)
                (xml-escape publisher)
                (xml-escape (project-version project))
@@ -255,7 +284,9 @@
                (xml-escape display-name)
                (xml-escape display-name)
                (xml-escape display-name)
-               (xml-escape identifier))
+               (xml-escape install-target)
+               (xml-escape identifier)
+               cli-path-component)
       ;; WiX v4 recursively harvests the verified package at build time,
       ;; preserving the runtime/res hierarchy without a second file list.
       (fprintf out "    <Files Include=\"~a\\**\" />\n"
@@ -281,7 +312,7 @@
           (registry root "" (string-append "URL:" scheme))
           (registry root "URL Protocol" "")
           (registry (string-append root "\\shell\\open\\command") ""
-                    "\"[INSTALLFOLDER]RivetHost.exe\" \"%1\""))
+                    (string-append "\"" install-target "\" \"%1\"")))
         (for ([association (in-list associations)])
           (define extension (hash-ref association 'extension))
           (define class (string-append identifier extension))
@@ -292,7 +323,7 @@
                                                         " Document"))))
           (registry (string-append "Software\\Classes\\" class
                                    "\\shell\\open\\command") ""
-                    "\"[INSTALLFOLDER]RivetHost.exe\" \"%1\""))
+                    (string-append "\"" install-target "\" \"%1\"")))
         (display "    </Component>\n" out))
       (display "  </ComponentGroup></Fragment>\n</Wix>\n" out))))
 

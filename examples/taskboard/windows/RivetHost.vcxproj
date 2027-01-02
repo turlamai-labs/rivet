@@ -14,7 +14,8 @@
     <ProjectGuid>{C3D43BDA-788A-4CC7-8E3F-E75BA1E13F45}</ProjectGuid>
     <ProjectName>RivetHost</ProjectName>
     <RootNamespace>RivetHost</RootNamespace>
-    <TargetName>RivetHost</TargetName>
+    <TargetName Condition="'$(RivetExeName)' != ''">$(RivetExeName)</TargetName>
+    <TargetName Condition="'$(RivetExeName)' == ''">RivetHost</TargetName>
     <DefaultLanguage>en-US</DefaultLanguage>
     <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
     <AppContainerApplication>false</AppContainerApplication>
